@@ -28,11 +28,18 @@ export function AuthProvider({ children }) {
         setUser(profile)
         localStorage.setItem(USER_KEY, JSON.stringify(profile))
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return
-        clearSession()
-        setUser(null)
-        setToken(null)
+        // Only clear the session on an explicit 401 (token rejected by server).
+        // Network errors (backend cold-starting on Render, timeout) must not
+        // log the user out — fall back to the stored user profile instead.
+        const status = err?.response?.status
+        if (status === 401 || status === 403) {
+          clearSession()
+          setUser(null)
+          setToken(null)
+        }
+        // else: keep the stored user; the app will retry on next navigation
       })
       .finally(() => {
         if (active) setInitialising(false)

@@ -6,11 +6,16 @@ import com.staysphere.repository.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Inserts the four application roles when they are missing. Idempotent on Oracle and H2. */
+/**
+ * Inserts the four application roles when they are missing.
+ * Idempotent on Oracle and H2.
+ * Runs whenever a datasource is configured (both dev and production profiles).
+ */
 @Component
 @Order(1)
 @RequiredArgsConstructor

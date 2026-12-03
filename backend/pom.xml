@@ -18,9 +18,7 @@
     <description>Hotel Booking, Housekeeping and Purchase Management System</description>
 
     <properties>
-        <!-- The project targets Java 21. The property is kept at 17 so the module also
-             compiles on JDKs without a 21 toolchain; set to 21 when building with JDK 21. -->
-        <java.version>17</java.version>
+        <java.version>21</java.version>
         <jjwt.version>0.12.5</jjwt.version>
     </properties>
 

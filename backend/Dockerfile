@@ -1,5 +1,5 @@
 # ── Stage 1: build ──────────────────────────────────────────────────────────
-FROM eclipse-temurin:17-jdk-alpine AS build
+FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 
 # Copy Maven wrapper and pom first (layer-cache dependencies)
@@ -12,12 +12,13 @@ COPY src ./src
 RUN ./mvnw package -DskipTests -q
 
 # ── Stage 2: runtime ─────────────────────────────────────────────────────────
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:21-jre
 WORKDIR /app
 
-COPY --from=build /app/target/*.jar app.jar
+# Deterministic name: matches pom.xml artifactId-version
+COPY --from=build /app/target/backend-0.0.1-SNAPSHOT.jar app.jar
 
-# Render injects PORT; Spring reads SERVER_PORT (falls back to 8080)
+# Render injects PORT; Spring reads ${PORT:${SERVER_PORT:8080}}
 EXPOSE 8080
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

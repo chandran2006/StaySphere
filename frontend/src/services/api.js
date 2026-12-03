@@ -8,7 +8,7 @@ const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 const api = axios.create({
   baseURL,
-  timeout: 25000,
+  timeout: 60000, // 60 s — Render free tier cold starts can take ~30 s
   headers: { 'Content-Type': 'application/json' },
 })
 

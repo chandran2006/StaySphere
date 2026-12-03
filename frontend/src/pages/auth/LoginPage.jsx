@@ -239,10 +239,10 @@ export default function LoginPage() {
             </Stack>
           </Box>
 
-          {import.meta.env.DEV ? (
+          {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') ? (
             <Box sx={{ mt: 4 }}>
               <Divider sx={{ mb: 2 }}>
-                <Typography variant="caption">Development accounts · password StaySphere@123</Typography>
+                <Typography variant="caption">Demo accounts · password StaySphere@123</Typography>
               </Divider>
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                 {DEMO_ACCOUNTS.map((account) => (
