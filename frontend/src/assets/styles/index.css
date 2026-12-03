@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+:root {
+  --ss-navy-900: #081527;
+  --ss-navy-800: #0b1f3a;
+  --ss-navy-700: #102a4c;
+  --ss-navy-100: #e6ebf3;
+  --ss-gold-600: #b8912a;
+  --ss-gold-500: #c9a227;
+  --ss-gold-400: #d4af37;
+  --ss-gold-100: #faf3dd;
+  --ss-surface: #ffffff;
+  --ss-canvas: #f5f6f8;
+  --ss-border: #e4e7ec;
+  --ss-text: #1c2434;
+  --ss-muted: #667085;
+  --ss-success: #157f5b;
+  --ss-warning: #b54708;
+  --ss-danger: #b42318;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ss-canvas);
+  color: var(--ss-text);
+  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c9cfda;
+  border-radius: 8px;
+  border: 2px solid var(--ss-canvas);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #aeb7c6;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Printable invoice: only the invoice sheet is printed. */
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .ss-no-print,
+  .ss-sidebar,
+  .ss-topbar,
+  .ss-page-header {
+    display: none !important;
+  }
+
+  .ss-print-area {
+    position: static !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .MuiBackdrop-root,
+  .MuiDialog-container > .MuiPaper-root > .MuiDialogActions-root {
+    display: none !important;
+  }
+
+  .ss-dialog-paper {
+    position: static !important;
+    box-shadow: none !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    margin: 0 !important;
+  }
+}

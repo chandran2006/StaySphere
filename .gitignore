@@ -1,0 +1,34 @@
+# Build output
+backend/target/
+frontend/dist/
+frontend/.vite/
+
+# Dependencies
+node_modules/
+
+# Environment and secrets (never commit real credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.jks
+*.keystore
+
+# Logs
+*.log
+logs/
+
+# IDE / OS
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
+*.iml
+.DS_Store
+Thumbs.db
+
+# Test and coverage output
+backend/target/surefire-reports/
+coverage/
+*.h2.db
