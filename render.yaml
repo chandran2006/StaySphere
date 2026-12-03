@@ -22,6 +22,6 @@ services:
       - key: JWT_REFRESH_EXPIRATION_MS
         value: 604800000
       - key: CORS_ALLOWED_ORIGINS
-        sync: false          # set to your Vercel URL in Render dashboard
+        value: "https://frontend-tawny-theta-67.vercel.app"  # override in dashboard if URL changes
       - key: BOOKING_PLSQL_ENABLED
         value: "false"
