@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
@@ -52,9 +52,9 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
 
   const {
-    register,
+    control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
     setValue,
   } = useForm({ resolver: zodResolver(schema), defaultValues: { username: '', password: '' } })
 
@@ -196,42 +196,63 @@ export default function LoginPage() {
 
           <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
             <Stack spacing={2}>
-              <TextField
-                label="Username"
-                fullWidth
-                autoComplete="username"
-                autoFocus
-                {...register('username')}
-                error={Boolean(errors.username)}
-                helperText={errors.username?.message}
+              {/*
+                Both fields are controlled through react-hook-form's Controller.
+                MUI derives the floating label from FormControl's `filled` state,
+                which is only kept in sync when the input is controlled: an
+                uncontrolled field (register) or a programmatic setValue() leaves
+                `filled` false, so the label drops back onto the entered value.
+              */}
+              <Controller
+                name="username"
+                control={control}
+                render={({ field: { ref, ...field }, fieldState }) => (
+                  <TextField
+                    {...field}
+                    inputRef={ref}
+                    label="Username"
+                    fullWidth
+                    autoComplete="username"
+                    autoFocus
+                    error={Boolean(fieldState.error)}
+                    helperText={fieldState.error?.message}
+                  />
+                )}
               />
-              <TextField
-                label="Password"
-                type={showPassword ? 'text' : 'password'}
-                fullWidth
-                autoComplete="current-password"
-                {...register('password')}
-                error={Boolean(errors.password)}
-                helperText={errors.password?.message}
-                slotProps={{
-                  input: {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          size="small"
-                          onClick={() => setShowPassword((current) => !current)}
-                          aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        >
-                          {showPassword ? (
-                            <VisibilityOffRoundedIcon fontSize="small" />
-                          ) : (
-                            <VisibilityRoundedIcon fontSize="small" />
-                          )}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
+              <Controller
+                name="password"
+                control={control}
+                render={({ field: { ref, ...field }, fieldState }) => (
+                  <TextField
+                    {...field}
+                    inputRef={ref}
+                    label="Password"
+                    type={showPassword ? 'text' : 'password'}
+                    fullWidth
+                    autoComplete="current-password"
+                    error={Boolean(fieldState.error)}
+                    helperText={fieldState.error?.message}
+                    slotProps={{
+                      input: {
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <IconButton
+                              size="small"
+                              onClick={() => setShowPassword((current) => !current)}
+                              aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            >
+                              {showPassword ? (
+                                <VisibilityOffRoundedIcon fontSize="small" />
+                              ) : (
+                                <VisibilityRoundedIcon fontSize="small" />
+                              )}
+                            </IconButton>
+                          </InputAdornment>
+                        ),
+                      },
+                    }}
+                  />
+                )}
               />
               <Button type="submit" variant="contained" size="large" disabled={isSubmitting} sx={{ mt: 0.5 }}>
                 {isSubmitting ? 'Signing in…' : 'Sign in'}
@@ -244,7 +265,20 @@ export default function LoginPage() {
               <Divider sx={{ mb: 2 }}>
                 <Typography variant="caption">Demo accounts · password StaySphere@123</Typography>
               </Divider>
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              {/*
+                Grid instead of a wrapping Stack: `flexWrap` is not a Stack prop
+                (it leaks to the DOM and is ignored), which left all four chips on
+                one non-wrapping row that overflowed the panel. auto-fit keeps a
+                two-column layout while there is room and falls back to one column
+                without ever overflowing the panel.
+              */}
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(186px, 1fr))',
+                  gap: 1,
+                }}
+              >
                 {DEMO_ACCOUNTS.map((account) => (
                   <Chip
                     key={account.username}
@@ -252,13 +286,18 @@ export default function LoginPage() {
                     size="small"
                     variant="outlined"
                     onClick={() => {
-                      setValue('username', account.username)
-                      setValue('password', 'StaySphere@123')
+                      setValue('username', account.username, { shouldValidate: true })
+                      setValue('password', 'StaySphere@123', { shouldValidate: true })
                     }}
-                    sx={{ cursor: 'pointer' }}
+                    sx={{
+                      width: '100%',
+                      minWidth: 0,
+                      justifyContent: 'flex-start',
+                      cursor: 'pointer',
+                    }}
                   />
                 ))}
-              </Stack>
+              </Box>
             </Box>
           ) : null}
 
