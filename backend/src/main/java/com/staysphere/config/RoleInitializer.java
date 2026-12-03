@@ -14,10 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Inserts the four application roles when they are missing.
  * Idempotent on Oracle and H2.
- * Runs whenever a datasource is configured (both dev and production profiles).
+ * Skipped in demo mode (staysphere.seed-enabled=true) because DataSeeder
+ * creates roles as part of user seeding. Active in production (Oracle).
  */
 @Component
 @Order(1)
+@ConditionalOnProperty(name = "staysphere.seed-enabled", havingValue = "false", matchIfMissing = true)
 @RequiredArgsConstructor
 public class RoleInitializer implements ApplicationRunner {
 

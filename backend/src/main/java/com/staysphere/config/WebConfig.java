@@ -1,27 +1,19 @@
 package com.staysphere.config;
 
-import java.util.Arrays;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+/**
+ * MVC configuration.
+ *
+ * CORS is handled exclusively by the {@code CorsConfigurationSource} bean in
+ * {@link SecurityConfig}, which Spring Security's {@code CorsFilter} applies
+ * before any servlet filter or MVC handler. Registering a second CORS mapping
+ * here via {@code addCorsMappings} would produce duplicate
+ * {@code Access-Control-Allow-Origin} headers and break preflight responses.
+ */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
-
-    @Value("${cors.allowed-origins}")
-    private String allowedOrigins;
-
-    @Override
-    public void addCorsMappings(CorsRegistry registry) {
-        String[] origins = Arrays.stream(allowedOrigins.split(","))
-                .map(String::trim).toArray(String[]::new);
-        registry.addMapping("/api/**")
-                .allowedOrigins(origins)
-                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                .allowedHeaders("Authorization", "Content-Type", "Accept")
-                .exposedHeaders("Content-Disposition")
-                .allowCredentials(true)
-                .maxAge(3600);
-    }
+    // CORS is owned by SecurityConfig.corsConfigurationSource().
+    // Do not add addCorsMappings() here.
 }

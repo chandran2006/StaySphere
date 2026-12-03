@@ -102,6 +102,14 @@ public class SecurityConfig {
     }
 
     private void writeError(HttpServletResponse response, int status, String message) throws java.io.IOException {
+        // Ensure CORS headers survive on error responses. Spring Security's CorsFilter
+        // runs before the authentication entry point, so the header is normally already
+        // present; this guard covers edge cases where the filter chain short-circuits.
+        if (response.getHeader("Access-Control-Allow-Origin") == null) {
+            String origin = allowedOrigins.split(",")[0].trim();
+            response.setHeader("Access-Control-Allow-Origin", origin);
+            response.setHeader("Access-Control-Allow-Credentials", "true");
+        }
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         objectMapper.writeValue(response.getWriter(), Map.of(
