@@ -9,7 +9,6 @@ import {
   ListItemIcon,
   ListItemText,
   Stack,
-  Toolbar,
   Typography,
   Avatar,
 } from '@mui/material'
@@ -21,9 +20,47 @@ import { initials } from '../../utils/format'
 
 export const DRAWER_WIDTH = 264
 
+/**
+ * The sidebar is fixed to the viewport: it starts at the very top of the
+ * screen (no header offset, no spacer toolbar) and always fills the full
+ * viewport height. Only the navigation region scrolls on its own.
+ */
+const sidebarPaperSx = {
+  width: DRAWER_WIDTH,
+  border: 'none',
+  boxSizing: 'border-box',
+  position: 'fixed',
+  top: 0,
+  left: 0,
+  bottom: 0,
+  height: '100vh',
+  maxHeight: '100vh',
+  overflow: 'hidden',
+  '@supports (height: 100dvh)': {
+    height: '100dvh',
+    maxHeight: '100dvh',
+  },
+}
+
+const navScrollSx = {
+  flex: 1,
+  minHeight: 0,
+  overflowY: 'auto',
+  overflowX: 'hidden',
+  overscrollBehavior: 'contain',
+  pb: 2,
+  scrollbarWidth: 'thin',
+  scrollbarColor: 'rgba(255,255,255,0.28) transparent',
+  '&::-webkit-scrollbar': { width: 6 },
+  '&::-webkit-scrollbar-thumb': {
+    backgroundColor: 'rgba(255,255,255,0.28)',
+    borderRadius: 8,
+  },
+}
+
 function Brand() {
   return (
-    <Stack direction="row" spacing={1.25} alignItems="center" sx={{ px: 3, py: 2.25 }}>
+    <Stack direction="row" spacing={1.25} alignItems="center" sx={{ px: 3, py: 2.25, flexShrink: 0 }}>
       <Box
         sx={{
           width: 38,
@@ -62,10 +99,18 @@ function SidebarContent({ onNavigate }) {
   }
 
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: '#0B1F3A' }}>
+    <Box
+      sx={{
+        height: '100%',
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        backgroundColor: '#0B1F3A',
+      }}
+    >
       <Brand />
-      <Divider sx={{ borderColor: 'rgba(255,255,255,0.09)' }} />
-      <Box sx={{ px: 3, py: 1.75 }}>
+      <Divider sx={{ borderColor: 'rgba(255,255,255,0.09)', flexShrink: 0 }} />
+      <Box sx={{ px: 3, py: 1.75, flexShrink: 0 }}>
         <Chip
           size="small"
           label={ROLE_LABELS[primaryRole] || 'User'}
@@ -77,7 +122,7 @@ function SidebarContent({ onNavigate }) {
           }}
         />
       </Box>
-      <Box sx={{ flex: 1, overflowY: 'auto', pb: 2 }}>
+      <Box sx={navScrollSx}>
         {sections.map((section) => (
           <Box key={section.title} sx={{ mt: 1.5 }}>
             <Typography
@@ -125,8 +170,8 @@ function SidebarContent({ onNavigate }) {
           </Box>
         ))}
       </Box>
-      <Divider sx={{ borderColor: 'rgba(255,255,255,0.09)' }} />
-      <Box sx={{ p: 2 }}>
+      <Divider sx={{ borderColor: 'rgba(255,255,255,0.09)', flexShrink: 0 }} />
+      <Box sx={{ p: 2, flexShrink: 0 }}>
         <ListItemButton
           component={NavLink}
           to={PROFILE_ITEM.to}
@@ -182,11 +227,10 @@ export default function Sidebar({ open, onClose }) {
           display: { xs: 'none', md: 'block' },
           width: DRAWER_WIDTH,
           flexShrink: 0,
-          '& .MuiDrawer-paper': { width: DRAWER_WIDTH, border: 'none', boxSizing: 'border-box' },
+          '& .MuiDrawer-paper': sidebarPaperSx,
         }}
         open
       >
-        <Toolbar disableGutters sx={{ minHeight: 0 }} />
         <SidebarContent />
       </Drawer>
 
@@ -197,7 +241,7 @@ export default function Sidebar({ open, onClose }) {
         ModalProps={{ keepMounted: true }}
         sx={{
           display: { xs: 'block', md: 'none' },
-          '& .MuiDrawer-paper': { width: DRAWER_WIDTH, border: 'none' },
+          '& .MuiDrawer-paper': sidebarPaperSx,
         }}
       >
         <SidebarContent onNavigate={onClose} />
