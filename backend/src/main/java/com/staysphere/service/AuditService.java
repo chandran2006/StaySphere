@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -17,12 +18,20 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.time.LocalDateTime;
 
 @Service
+@Profile("!demo")
 @RequiredArgsConstructor
 public class AuditService {
 
     private final AuditLogRepository auditLogRepository;
     private final UserRepository userRepository;
     private final CurrentUser currentUser;
+
+    /** No-arg constructor for demo-profile subclass only. */
+    protected AuditService() {
+        this.auditLogRepository = null;
+        this.userRepository = null;
+        this.currentUser = null;
+    }
 
     /** Records an audit entry for the current request. Failures never break the business operation. */
     @Transactional

@@ -22,6 +22,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
+@org.springframework.context.annotation.Profile("!demo")
 @RequiredArgsConstructor
 public class ReportService {
 

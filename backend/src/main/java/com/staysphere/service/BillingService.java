@@ -36,6 +36,7 @@ import java.util.UUID;
  * an invoice.
  */
 @Service
+@org.springframework.context.annotation.Profile("!demo")
 @RequiredArgsConstructor
 public class BillingService {
 

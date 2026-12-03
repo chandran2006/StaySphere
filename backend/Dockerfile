@@ -21,4 +21,4 @@ COPY --from=build /app/target/backend-0.0.1-SNAPSHOT.jar app.jar
 # Render injects PORT; Spring reads ${PORT:${SERVER_PORT:8080}}
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Dspring.profiles.active=demo", "-jar", "app.jar"]

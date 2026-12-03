@@ -35,6 +35,7 @@ import java.util.List;
  */
 @Component
 @Order(2)
+@Profile("!demo")
 @ConditionalOnProperty(name = "staysphere.seed-enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class DataSeeder implements ApplicationRunner {

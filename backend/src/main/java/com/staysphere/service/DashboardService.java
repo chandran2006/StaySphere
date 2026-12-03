@@ -7,6 +7,7 @@ import com.staysphere.mapper.*;
 import com.staysphere.repository.*;
 import com.staysphere.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
+@Profile("!demo")
 @RequiredArgsConstructor
 public class DashboardService {
 
@@ -41,6 +43,19 @@ public class DashboardService {
     private final StaffRepository staffRepository;
     private final RoomService roomService;
     private final CurrentUser currentUser;
+
+    protected DashboardService(RoomRepository rr, GuestRepository gr, BookingRepository br,
+                               CheckInRepository cir, BillRepository bilr, PaymentRepository pr,
+                               HousekeepingTaskRepository tr, AmenityRepository ar,
+                               PurchaseOrderRepository por, InventoryTransactionRepository itr,
+                               MaintenanceRequestRepository mr, StaffRepository sr,
+                               RoomService rs, CurrentUser cu) {
+        this.roomRepository = rr; this.guestRepository = gr; this.bookingRepository = br;
+        this.checkInRepository = cir; this.billRepository = bilr; this.paymentRepository = pr;
+        this.taskRepository = tr; this.amenityRepository = ar; this.purchaseOrderRepository = por;
+        this.transactionRepository = itr; this.maintenanceRepository = mr; this.staffRepository = sr;
+        this.roomService = rs; this.currentUser = cu;
+    }
 
     // ------------------------------------------------------------------ admin
 

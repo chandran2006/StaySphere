@@ -6,20 +6,19 @@ import com.staysphere.repository.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Inserts the four application roles when they are missing.
- * Idempotent on Oracle and H2.
- * Skipped in demo mode (staysphere.seed-enabled=true) because DataSeeder
- * creates roles as part of user seeding. Active in production (Oracle).
+ * Idempotent on Oracle and H2. Always runs so DataSeeder can find roles.
+ * Not active in demo mode — no database is available.
  */
 @Component
 @Order(1)
-@ConditionalOnProperty(name = "staysphere.seed-enabled", havingValue = "false", matchIfMissing = true)
+@Profile("!demo")
 @RequiredArgsConstructor
 public class RoleInitializer implements ApplicationRunner {
 

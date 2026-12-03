@@ -5,6 +5,7 @@ import com.staysphere.entity.Room;
 import com.staysphere.entity.SeasonalTariff;
 import com.staysphere.repository.SeasonalTariffRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,11 +25,15 @@ import java.util.Optional;
  * (Oracle Forms, batch jobs); neither layer hard-codes multipliers.</p>
  */
 @Service
+@Profile("!demo")
 @RequiredArgsConstructor
 public class TariffService {
 
     private final SeasonalTariffRepository seasonalTariffRepository;
 
+    protected TariffService() {
+        this.seasonalTariffRepository = null;
+    }
     /** Season ranges may wrap the year end (e.g. Dec 20 - Jan 2). Lower displayOrder wins. */
     @Transactional(readOnly = true)
     public Optional<SeasonalTariff> resolveSeason(LocalDate date) {

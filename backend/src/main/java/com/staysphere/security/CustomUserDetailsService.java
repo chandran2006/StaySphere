@@ -3,6 +3,7 @@ package com.staysphere.security;
 import com.staysphere.entity.User;
 import com.staysphere.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
+@Profile("!demo")
 @RequiredArgsConstructor
 public class CustomUserDetailsService implements UserDetailsService {
 

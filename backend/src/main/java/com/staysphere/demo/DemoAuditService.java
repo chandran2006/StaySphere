@@ -1,0 +1,35 @@
+package com.staysphere.demo;
+
+import com.staysphere.entity.AuditLog;
+import com.staysphere.service.AuditService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+
+/** No-op audit service for the demo profile. Logs to SLF4J only. */
+@Service
+@Profile("demo")
+@Primary
+public class DemoAuditService extends AuditService {
+
+    private static final Logger log = LoggerFactory.getLogger(DemoAuditService.class);
+
+    public DemoAuditService() {
+        super();
+    }
+
+    @Override
+    public void log(String action, String entityType, Object entityId, String details) {
+        log.info("[DEMO-AUDIT] action={} entity={}/{} details={}", action, entityType, entityId, details);
+    }
+
+    @Override
+    public Page<AuditLog> search(Specification<AuditLog> spec, Pageable pageable) {
+        return Page.empty(pageable);
+    }
+}

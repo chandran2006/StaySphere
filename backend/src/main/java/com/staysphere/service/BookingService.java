@@ -41,6 +41,7 @@ import java.util.UUID;
  * frontend availability check.</p>
  */
 @Service
+@org.springframework.context.annotation.Profile("!demo")
 @RequiredArgsConstructor
 public class BookingService {
 

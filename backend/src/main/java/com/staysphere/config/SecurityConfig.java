@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -28,6 +29,7 @@ import java.util.Map;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@Profile("!demo")
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthFilter;
@@ -52,10 +54,10 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .exceptionHandling(ex -> ex
                     .authenticationEntryPoint((request, response, authException) ->
-                            writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
+                            writeError(request.getHeader("Origin"), response, HttpServletResponse.SC_UNAUTHORIZED,
                                     "Authentication required or token expired"))
                     .accessDeniedHandler((request, response, deniedException) ->
-                            writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                            writeError(request.getHeader("Origin"), response, HttpServletResponse.SC_FORBIDDEN,
                                     "Access denied: your role does not permit this action")))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -101,12 +103,11 @@ public class SecurityConfig {
         return source;
     }
 
-    private void writeError(HttpServletResponse response, int status, String message) throws java.io.IOException {
-        // Ensure CORS headers survive on error responses. Spring Security's CorsFilter
-        // runs before the authentication entry point, so the header is normally already
-        // present; this guard covers edge cases where the filter chain short-circuits.
+    private void writeError(String requestOrigin, HttpServletResponse response, int status, String message) throws java.io.IOException {
         if (response.getHeader("Access-Control-Allow-Origin") == null) {
-            String origin = allowedOrigins.split(",")[0].trim();
+            List<String> origins = Arrays.stream(allowedOrigins.split(",")).map(String::trim).toList();
+            String origin = (requestOrigin != null && origins.contains(requestOrigin))
+                    ? requestOrigin : origins.get(0);
             response.setHeader("Access-Control-Allow-Origin", origin);
             response.setHeader("Access-Control-Allow-Credentials", "true");
         }

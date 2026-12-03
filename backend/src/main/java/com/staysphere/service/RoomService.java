@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@org.springframework.context.annotation.Profile("!demo")
 @RequiredArgsConstructor
 public class RoomService {
 

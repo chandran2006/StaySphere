@@ -12,6 +12,7 @@ import com.staysphere.repository.RoleRepository;
 import com.staysphere.repository.UserRepository;
 import com.staysphere.security.JwtUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 @Service
+@Profile("!demo")
 @RequiredArgsConstructor
 public class AuthService {
 
@@ -38,6 +40,18 @@ public class AuthService {
     private final UserDetailsService userDetailsService;
     private final JwtUtil jwtUtil;
     private final AuditService auditService;
+
+    protected AuthService(UserRepository ur, RoleRepository rr, PasswordEncoder pe,
+                          AuthenticationManager am, UserDetailsService uds,
+                          JwtUtil jwt, AuditService audit) {
+        this.userRepository = ur;
+        this.roleRepository = rr;
+        this.passwordEncoder = pe;
+        this.authenticationManager = am;
+        this.userDetailsService = uds;
+        this.jwtUtil = jwt;
+        this.auditService = audit;
+    }
 
     @Transactional
     public AuthDtos.AuthResponse login(AuthDtos.LoginRequest request) {

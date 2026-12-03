@@ -33,6 +33,7 @@ import java.util.*;
  * quantities adds no extra stock and leaves the status unchanged.</p>
  */
 @Service
+@org.springframework.context.annotation.Profile("!demo")
 @RequiredArgsConstructor
 public class PurchaseOrderService {
 

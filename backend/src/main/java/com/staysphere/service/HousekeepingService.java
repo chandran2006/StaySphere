@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@org.springframework.context.annotation.Profile("!demo")
 @RequiredArgsConstructor
 public class HousekeepingService {
 
