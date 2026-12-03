@@ -2,6 +2,7 @@ package com.staysphere.demo;
 
 import com.staysphere.dto.AuthDtos;
 import com.staysphere.enums.Role;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -11,13 +12,20 @@ import java.util.Optional;
 
 /**
  * Single source of truth for the four demo accounts.
- * No database required. BCrypt hash of "StaySphere@123" (cost 10).
+ * No database required.
+ *
+ * <p>The demo password is {@value #RAW_PASSWORD} for every account. The BCrypt
+ * hash is derived at class-load rather than hard-coded: the literal that used
+ * to live here was the well-known hash of "password", so no demo account could
+ * actually authenticate.</p>
  */
 public final class DemoUserStore {
 
-    // BCrypt hash of "StaySphere@123" — generated once, verified at startup
-    static final String HASH =
-            "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+    /** Shared password for all four demo accounts. */
+    public static final String RAW_PASSWORD = "StaySphere@123";
+
+    /** BCrypt (cost 10) hash of {@link #RAW_PASSWORD}, derived once per JVM. */
+    static final String HASH = new BCryptPasswordEncoder().encode(RAW_PASSWORD);
 
     public record DemoUser(
             Long id,

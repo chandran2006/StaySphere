@@ -46,7 +46,7 @@ StaySphere/
 │   │   ├── dto/  mapper/     request/response records and mappers
 │   │   ├── entity/           20 JPA entities
 │   │   ├── enums/  exception/  repository/  security/  service/  util/
-│   ├── src/main/resources/   application.properties, application-dev.properties
+│   ├── src/main/resources/   application.properties + demo / dev / production profiles
 │   ├── src/test/java/        JUnit/Mockito integration and unit tests
 │   ├── .env.example
 │   └── pom.xml
@@ -132,16 +132,31 @@ Default configuration (`application.properties`) expects:
 
 API base: `http://localhost:8080/api` · health: `GET /api/health` · Actuator: `GET /actuator/health`.
 
-#### Demonstration mode without Oracle (documented fallback)
+#### Spring profiles
+
+| Profile | Database | Purpose |
+| --- | --- | --- |
+| `demo` (**default**) | none — no DataSource, JPA or repositories | Runs with in-memory demo services. Used on Render. |
+| `dev` | H2 in Oracle compatibility mode (`create-drop`) | Local demos and the integration tests. |
+| `production` | Oracle Database 19c via `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` | Real deployment. |
+
+`demo` is the default profile, so a host that does not set `SPRING_PROFILES_ACTIVE` can never try to open
+an Oracle connection and crash at startup. Production must opt in explicitly.
 
 ```bash
 cd backend
+# no database at all (demo services, demo accounts)
+mvn spring-boot:run -Dspring-boot.run.profiles=demo
+# H2 demo data (120 rooms, seeded users, reset on restart)
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
+# Oracle Database 19c
+SPRING_PROFILES_ACTIVE=production mvn spring-boot:run
 ```
 
-The `dev` profile runs H2 in Oracle compatibility mode (`create-drop`) and seeds the same 120-room dataset
-through `DataSeeder`. It exists so the project can be shown and tested where Oracle is unavailable; it is
-not production configuration and its data disappears on restart.
+In `demo` mode the JPA-backed services, `RoleInitializer` and `DataSeeder` are not created at all; the
+`com.staysphere.demo` package provides database-free replacements that all four dashboards share.
+The `dev` profile runs H2 and exists so the project can be shown and tested where Oracle is unavailable;
+it is not production configuration and its data disappears on restart.
 
 ### 3.4 Frontend
 

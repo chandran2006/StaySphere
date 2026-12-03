@@ -11,7 +11,6 @@ import com.staysphere.mapper.UserMapper;
 import com.staysphere.repository.RoleRepository;
 import com.staysphere.repository.UserRepository;
 import com.staysphere.security.JwtUtil;
-import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,7 +29,6 @@ import java.time.LocalDateTime;
 
 @Service
 @Profile("!demo")
-@RequiredArgsConstructor
 public class AuthService {
 
     private final UserRepository userRepository;

@@ -20,7 +20,7 @@ public class DemoAuditService extends AuditService {
     private static final Logger log = LoggerFactory.getLogger(DemoAuditService.class);
 
     public DemoAuditService() {
-        super();
+        super(null, null, null);
     }
 
     @Override

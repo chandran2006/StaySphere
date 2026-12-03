@@ -6,7 +6,6 @@ import com.staysphere.enums.*;
 import com.staysphere.mapper.*;
 import com.staysphere.repository.*;
 import com.staysphere.security.CurrentUser;
-import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -24,7 +23,6 @@ import java.util.stream.Collectors;
 
 @Service
 @Profile("!demo")
-@RequiredArgsConstructor
 public class DashboardService {
 
     private static final DateTimeFormatter MONTH_LABEL = DateTimeFormatter.ofPattern("MMM yy");

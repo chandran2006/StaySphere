@@ -26,13 +26,6 @@ public class AuditService {
     private final UserRepository userRepository;
     private final CurrentUser currentUser;
 
-    /** No-arg constructor for demo-profile subclass only. */
-    protected AuditService() {
-        this.auditLogRepository = null;
-        this.userRepository = null;
-        this.currentUser = null;
-    }
-
     /** Records an audit entry for the current request. Failures never break the business operation. */
     @Transactional
     public void log(String action, String entityType, Object entityId, String details) {

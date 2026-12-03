@@ -31,9 +31,6 @@ public class TariffService {
 
     private final SeasonalTariffRepository seasonalTariffRepository;
 
-    protected TariffService() {
-        this.seasonalTariffRepository = null;
-    }
     /** Season ranges may wrap the year end (e.g. Dec 20 - Jan 2). Lower displayOrder wins. */
     @Transactional(readOnly = true)
     public Optional<SeasonalTariff> resolveSeason(LocalDate date) {

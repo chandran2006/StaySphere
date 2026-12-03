@@ -48,10 +48,10 @@ public final class DemoDataStore {
             long id = Long.parseLong(row[0]);
             g.add(new GuestDtos.GuestResponse(id, row[1], row[2], row[1] + " " + row[2],
                     row[3], row[4], "Ooty, The Nilgiris, Tamil Nadu",
-                    IdProofType.valueOf(row[6].equals("DRIVING_LICENSE") ? "DRIVING_LICENSE"
-                            : row[6].equals("PASSPORT") ? "PASSPORT"
-                            : row[6].equals("VOTER_ID") ? "VOTER_ID" : "AADHAAR"),
-                    row[7], true, LocalDateTime.of(2024, 1, 1, 0, 0)));
+                    IdProofType.valueOf(row[5].equals("DRIVING_LICENSE") ? "DRIVING_LICENSE"
+                            : row[5].equals("PASSPORT") ? "PASSPORT"
+                            : row[5].equals("VOTER_ID") ? "VOTER_ID" : "AADHAAR"),
+                    row[6], true, LocalDateTime.of(2024, 1, 1, 0, 0)));
         }
         GUESTS = Collections.unmodifiableList(g);
     }

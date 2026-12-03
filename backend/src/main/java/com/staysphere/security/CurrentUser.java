@@ -17,10 +17,6 @@ public class CurrentUser {
 
     private final UserRepository userRepository;
 
-    protected CurrentUser(Void ignored) {
-        this.userRepository = null;
-    }
-
     public String username() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || auth.getName() == null) {

@@ -2,6 +2,7 @@ package com.staysphere.demo;
 
 import com.staysphere.entity.User;
 import com.staysphere.enums.Role;
+import com.staysphere.repository.UserRepository;
 import com.staysphere.security.CurrentUser;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
@@ -22,7 +23,7 @@ import java.util.Set;
 public class DemoCurrentUser extends CurrentUser {
 
     public DemoCurrentUser() {
-        super((Void) null);
+        super((UserRepository) null);
     }
 
     @Override
