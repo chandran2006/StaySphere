@@ -43,8 +43,6 @@ import java.util.stream.Collectors;
 @Profile("!demo")
 public class DocumentAnalyticsOperationsImpl implements DocumentAnalyticsOperations {
 
-    private static final List<BookingStatus> HOLDING_STATUSES =
-            List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN);
     private static final List<TaskStatus> OPEN_TASK_STATUSES =
             List.of(TaskStatus.PENDING, TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS);
     private static final List<BookingStatus> ACTIVE_STATUSES =
@@ -142,7 +140,7 @@ public class DocumentAnalyticsOperationsImpl implements DocumentAnalyticsOperati
 
     private List<Room> availableRooms(LocalDate checkIn, LocalDate checkOut, Long roomTypeId) {
         Query booked = Query.query(new Criteria().andOperator(
-                Criteria.where("status").in(HOLDING_STATUSES),
+                Criteria.where("status").in(ACTIVE_STATUSES),
                 Criteria.where("checkInDate").lt(checkOut),
                 Criteria.where("checkOutDate").gt(checkIn)));
         // The whole DBRef must be projected: including only room.$id drops $ref and
@@ -213,21 +211,15 @@ public class DocumentAnalyticsOperationsImpl implements DocumentAnalyticsOperati
     }
 
     @Override
-    public List<Amenity> findOutOfStock() {
-        return mongoTemplate.find(new Query(), Amenity.class).stream()
-                .filter(Amenity::isOutOfStock)
-                .sorted(Comparator.comparing(Amenity::getAmenityName))
-                .toList();
-    }
-
-    @Override
     public long countLowStock() {
         return findLowStock().size();
     }
 
     @Override
     public long countOutOfStock() {
-        return findOutOfStock().size();
+        return mongoTemplate.find(new Query(), Amenity.class).stream()
+                .filter(Amenity::isOutOfStock)
+                .count();
     }
 
     /**

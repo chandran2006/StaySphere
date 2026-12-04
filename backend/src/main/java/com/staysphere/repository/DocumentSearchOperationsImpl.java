@@ -29,7 +29,6 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -201,11 +200,13 @@ public class DocumentSearchOperationsImpl implements DocumentSearchOperations {
         if (roomId != null) {
             filters.add(Criteria.where("room.$id").is(roomId));
         }
+        if (mineOnly && myStaffId == null) {
+            // Asking for "my tasks" when the account has no staff record matches nothing.
+            return Page.empty(pageable);
+        }
         Long assignedTo = mineOnly ? myStaffId : staffId;
         if (assignedTo != null) {
             filters.add(Criteria.where("assignedStaff.$id").is(assignedTo));
-        } else if (mineOnly) {
-            filters.add(Criteria.where("_id").is(null));
         }
         return page(HousekeepingTask.class, filters, pageable);
     }
@@ -397,9 +398,5 @@ public class DocumentSearchOperationsImpl implements DocumentSearchOperations {
 
     private static Pattern exact(String value) {
         return Pattern.compile("^" + Pattern.quote(value.trim()) + "$", Pattern.CASE_INSENSITIVE);
-    }
-
-    static BigDecimal zeroIfNull(BigDecimal value) {
-        return value == null ? BigDecimal.ZERO : value;
     }
 }

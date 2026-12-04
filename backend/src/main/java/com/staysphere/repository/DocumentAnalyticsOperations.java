@@ -16,9 +16,9 @@ import java.util.List;
  * <p>Implemented by {@link DocumentAnalyticsOperationsImpl}. Rollups over a
  * referenced document are computed in the application after a single indexed read;
  * the dataset of one hotel is small and this keeps the result identical to the SQL
- * version without multi-collection {@code $lookup} pipelines. Stock changes use
- * atomic {@code findAndModify} operations, so concurrent movements cannot lose an
- * update even without a transaction.</p>
+ * version without multi-collection {@code $lookup} pipelines. Stock changes run
+ * under the amenity lease ({@link DocumentLockOperations}), so concurrent movements
+ * cannot lose an update even without a transaction.</p>
  */
 public interface DocumentAnalyticsOperations {
 
@@ -46,8 +46,6 @@ public interface DocumentAnalyticsOperations {
     BigDecimal totalStockValue();
 
     List<Amenity> findLowStock();
-
-    List<Amenity> findOutOfStock();
 
     long countLowStock();
 

@@ -7,7 +7,6 @@ import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
-import java.io.IOException;
 import java.util.Map;
 
 /**
@@ -40,10 +39,5 @@ public class InMemoryMongodbEnvironment implements EnvironmentPostProcessor {
                     new MapPropertySource("in-memory-mongodb", Map.of(
                             "spring.data.mongodb.uri", uri)));
         }
-    }
-
-    /** Kept reachable so the server is not garbage collected during the run. */
-    static MongoServer server() throws IOException {
-        return server;
     }
 }

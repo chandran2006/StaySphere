@@ -22,8 +22,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * Stock owner. Quantities change only through the atomic
- * {@code findAndModify} operations, so two concurrent movements cannot read the
+ * Stock owner. Quantities change only inside the amenity lease
+ * ({@code DocumentLockOperations}), so two concurrent movements cannot read the
  * same balance and overwrite each other (the previous Oracle row lock).
  */
 @Service
