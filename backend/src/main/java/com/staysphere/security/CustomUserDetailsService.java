@@ -1,6 +1,7 @@
 package com.staysphere.security;
 
 import com.staysphere.entity.User;
+import com.staysphere.enums.AccountStatus;
 import com.staysphere.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
@@ -34,7 +35,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .username(user.getUsername())
                 .password(user.getPasswordHash())
                 .authorities(authorities)
-                .disabled(!user.isActive())
+                .disabled(user.effectiveStatus() != AccountStatus.ACTIVE)
                 .build();
     }
 }

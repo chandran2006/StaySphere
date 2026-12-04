@@ -8,10 +8,12 @@ import com.staysphere.entity.Guest;
 import com.staysphere.entity.HousekeepingTask;
 import com.staysphere.entity.InventoryTransaction;
 import com.staysphere.entity.PurchaseOrder;
+import com.staysphere.entity.RoleEntity;
 import com.staysphere.entity.Room;
 import com.staysphere.entity.Staff;
 import com.staysphere.entity.User;
 import com.staysphere.entity.Vendor;
+import com.staysphere.enums.AccountStatus;
 import com.staysphere.enums.BookingStatus;
 import com.staysphere.enums.PaymentStatus;
 import com.staysphere.enums.Priority;
@@ -325,7 +327,8 @@ public class DocumentSearchOperationsImpl implements DocumentSearchOperations {
     // ------------------------------------------------------------------ users
 
     @Override
-    public Page<User> searchUsers(String search, Pageable pageable) {
+    public Page<User> searchUsers(String search, AccountStatus status, String role,
+                                  Pageable pageable) {
         List<Criteria> filters = new ArrayList<>();
         if (hasText(search)) {
             Pattern pattern = contains(search);
@@ -334,7 +337,27 @@ public class DocumentSearchOperationsImpl implements DocumentSearchOperations {
                     Criteria.where("fullName").regex(pattern),
                     Criteria.where("email").regex(pattern)));
         }
+        if (status != null) {
+            filters.add(Criteria.where("accountStatus").is(status));
+        }
+        if (hasText(role)) {
+            // Roles are a @DBRef, so the role name is resolved to its id first.
+            Long roleId = roleId(role.trim());
+            if (roleId == null) {
+                return Page.empty(pageable);
+            }
+            filters.add(Criteria.where("roles.$id").is(roleId));
+        }
         return page(User.class, filters, pageable);
+    }
+
+    private Long roleId(String roleName) {
+        Query query = Query.query(Criteria.where("roleName").is(roleName));
+        query.fields().include("_id");
+        return mongoTemplate.find(query, RoleEntity.class).stream()
+                .map(RoleEntity::getId)
+                .findFirst()
+                .orElse(null);
     }
 
     // -------------------------------------------------- inventory transactions

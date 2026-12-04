@@ -3,8 +3,40 @@ import axios from 'axios'
 export const TOKEN_KEY = 'ss_token'
 export const REFRESH_KEY = 'ss_refresh'
 export const USER_KEY = 'ss_user'
+export const REMEMBER_KEY = 'ss_remember'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
+
+/**
+ * Session storage honours the "remember me" choice: a remembered session lives in
+ * localStorage and survives a browser restart, an ordinary one lives in
+ * sessionStorage and ends with the tab. Reads check both so a session restored in
+ * either store keeps working, including in the refresh interceptor.
+ */
+export const storage = {
+  get(key) {
+    return localStorage.getItem(key) ?? sessionStorage.getItem(key)
+  },
+  set(key, value) {
+    const remember = localStorage.getItem(REMEMBER_KEY) === 'true'
+    const target = remember ? localStorage : sessionStorage
+    const other = remember ? sessionStorage : localStorage
+    other.removeItem(key)
+    target.setItem(key, value)
+  },
+  remove(key) {
+    localStorage.removeItem(key)
+    sessionStorage.removeItem(key)
+  },
+}
+
+export function setRemember(remember) {
+  if (remember) {
+    localStorage.setItem(REMEMBER_KEY, 'true')
+  } else {
+    localStorage.removeItem(REMEMBER_KEY)
+  }
+}
 
 const api = axios.create({
   baseURL,
@@ -13,7 +45,7 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY)
+  const token = storage.get(TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -21,9 +53,9 @@ api.interceptors.request.use((config) => {
 })
 
 export function clearSession() {
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(REFRESH_KEY)
-  localStorage.removeItem(USER_KEY)
+  storage.remove(TOKEN_KEY)
+  storage.remove(REFRESH_KEY)
+  storage.remove(USER_KEY)
   if (window.location.pathname !== '/login') {
     window.location.assign('/login')
   }
@@ -35,11 +67,14 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const { config, response } = error
-    const isAuthCall = config?.url?.includes('/auth/login') || config?.url?.includes('/auth/refresh')
+    const isAuthCall =
+      config?.url?.includes('/auth/login') ||
+      config?.url?.includes('/auth/refresh') ||
+      config?.url?.includes('/auth/signup')
     if (!response || response.status !== 401 || config?._retried || isAuthCall) {
       return Promise.reject(error)
     }
-    const refreshToken = localStorage.getItem(REFRESH_KEY)
+    const refreshToken = storage.get(REFRESH_KEY)
     if (!refreshToken) {
       clearSession()
       return Promise.reject(error)
@@ -48,9 +83,9 @@ api.interceptors.response.use(
       refreshRequest = refreshRequest || axios.post(`${baseURL}/auth/refresh`, { refreshToken })
       const { data } = await refreshRequest
       refreshRequest = null
-      localStorage.setItem(TOKEN_KEY, data.token)
-      localStorage.setItem(USER_KEY, JSON.stringify(data.user))
-      if (data.refreshToken) localStorage.setItem(REFRESH_KEY, data.refreshToken)
+      storage.set(TOKEN_KEY, data.token)
+      storage.set(USER_KEY, JSON.stringify(data.user))
+      if (data.refreshToken) storage.set(REFRESH_KEY, data.refreshToken)
       config._retried = true
       config.headers.Authorization = `Bearer ${data.token}`
       return api(config)

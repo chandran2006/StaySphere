@@ -1,6 +1,7 @@
 package com.staysphere.controller;
 
 import com.staysphere.dto.AuthDtos;
+import com.staysphere.enums.AccountStatus;
 import com.staysphere.service.AuthService;
 import com.staysphere.util.PageResponse;
 import jakarta.validation.Valid;
@@ -19,8 +20,12 @@ public class UserController {
 
     @GetMapping
     public ResponseEntity<PageResponse<AuthDtos.UserResponse>> list(
-            @RequestParam(required = false) String search, Pageable pageable) {
-        return ResponseEntity.ok(PageResponse.of(authService.listUsers(search, pageable), d -> d));
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) AccountStatus status,
+            @RequestParam(required = false) String role,
+            Pageable pageable) {
+        return ResponseEntity.ok(
+                PageResponse.of(authService.listUsers(search, status, role, pageable), d -> d));
     }
 
     @PatchMapping("/{id}/status")

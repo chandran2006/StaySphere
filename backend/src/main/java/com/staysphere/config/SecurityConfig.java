@@ -61,10 +61,14 @@ public class SecurityConfig {
                                     "Access denied: your role does not permit this action")))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/health").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/signup",
+                        "/api/auth/forgot-password", "/api/auth/reset-password",
+                        "/api/auth/reset-password/verify", "/api/health").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/api/auth/me", "/api/auth/logout", "/api/auth/password").authenticated()
-                .requestMatchers("/api/auth/register", "/api/users/**", "/api/audit-logs/**").hasRole("ADMIN")
+                // Admin-created accounts only: public self-registration goes to /api/auth/signup.
+                .requestMatchers("/api/auth/register", "/api/admin/**", "/api/users/**",
+                        "/api/audit-logs/**").hasRole("ADMIN")
                 .requestMatchers("/api/dashboard/admin").hasRole("ADMIN")
                 .requestMatchers("/api/dashboard/reception").hasAnyRole("ADMIN", "RECEPTION")
                 .requestMatchers("/api/dashboard/housekeeping").hasAnyRole("ADMIN", "HOUSEKEEPING")

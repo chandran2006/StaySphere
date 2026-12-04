@@ -39,7 +39,7 @@ public final class DemoUserStore {
         public AuthDtos.UserResponse toResponse() {
             return new AuthDtos.UserResponse(
                     id, username, email, fullName, phone, true,
-                    List.of(role.name()), null, LocalDateTime.of(2024, 1, 1, 0, 0));
+                    List.of(role.name()), null, LocalDateTime.of(2024, 1, 1, 0, 0), "ACTIVE");
         }
     }
 

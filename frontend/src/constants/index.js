@@ -12,6 +12,10 @@ export const ROLE_LABELS = {
   PURCHASE: 'Purchase',
 }
 
+export const REQUESTABLE_ROLES = ['RECEPTION', 'HOUSEKEEPING', 'PURCHASE']
+
+export const ACCOUNT_STATUSES = ['PENDING', 'ACTIVE', 'REJECTED', 'DISABLED']
+
 export const ROLE_HOME = {
   ADMIN: '/admin',
   RECEPTION: '/reception',
@@ -93,6 +97,8 @@ export const STATUS_COLORS = {
   RESOLVED: GREEN,
   ACTIVE: GREEN,
   INACTIVE: GREY,
+  REJECTED: RED,
+  DISABLED: GREY,
 }
 
 export const statusColor = (status) => STATUS_COLORS[status] || GREY

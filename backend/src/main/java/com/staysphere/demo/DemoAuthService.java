@@ -36,7 +36,7 @@ public class DemoAuthService extends AuthService {
     public DemoAuthService(PasswordEncoder passwordEncoder,
                            JwtUtil jwtUtil,
                            AuditService auditService) {
-        super(null, null, null, null, null, null, null);
+        super(null, null, null, null, null, null, null, null, null, false);
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.auditService = auditService;
@@ -84,7 +84,8 @@ public class DemoAuthService extends AuthService {
     }
 
     @Override
-    public Page<AuthDtos.UserResponse> listUsers(String search, Pageable pageable) {
+    public Page<AuthDtos.UserResponse> listUsers(String search, com.staysphere.enums.AccountStatus status,
+                                                String role, Pageable pageable) {
         List<AuthDtos.UserResponse> all = DemoUserStore.all().stream()
                 .filter(u -> search == null || search.isBlank()
                         || u.username().contains(search.toLowerCase())
@@ -102,6 +103,47 @@ public class DemoAuthService extends AuthService {
     @Override
     public AuthDtos.UserResponse register(AuthDtos.RegisterRequest request) {
         throw new BusinessException("Registration is not available in demo mode");
+    }
+
+    @Override
+    public AuthDtos.UserResponse signup(AuthDtos.SignupRequest request) {
+        throw new BusinessException("Staff registration is not available in demo mode");
+    }
+
+    @Override
+    public Page<AuthDtos.UserResponse> pendingUsers(Pageable pageable) {
+        throw new BusinessException("User management is not available in demo mode");
+    }
+
+    @Override
+    public AuthDtos.UserResponse approve(Long userId, String actingUsername) {
+        throw new BusinessException("User management is not available in demo mode");
+    }
+
+    @Override
+    public AuthDtos.UserResponse reject(Long userId, String actingUsername) {
+        throw new BusinessException("User management is not available in demo mode");
+    }
+
+    @Override
+    public AuthDtos.UserResponse changeRole(Long userId, com.staysphere.enums.Role role,
+                                            String actingUsername) {
+        throw new BusinessException("User management is not available in demo mode");
+    }
+
+    @Override
+    public AuthDtos.PasswordResetResponse forgotPassword(AuthDtos.ForgotPasswordRequest request) {
+        throw new BusinessException("Password reset is not available in demo mode");
+    }
+
+    @Override
+    public boolean isResetTokenUsable(String rawToken) {
+        return false;
+    }
+
+    @Override
+    public void resetPassword(AuthDtos.ResetPasswordRequest request) {
+        throw new BusinessException("Password reset is not available in demo mode");
     }
 
     @Override

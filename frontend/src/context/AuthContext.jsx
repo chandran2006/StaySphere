@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { authService } from '../services/authService'
-import { clearSession, REFRESH_KEY, TOKEN_KEY, USER_KEY } from '../services/api'
+import {
+  clearSession,
+  REFRESH_KEY,
+  setRemember,
+  storage,
+  TOKEN_KEY,
+  USER_KEY,
+} from '../services/api'
 import { ROLE_HOME } from '../constants'
 import { AuthContext } from './auth'
 
 const readStoredUser = () => {
   try {
-    const raw = localStorage.getItem(USER_KEY)
+    const raw = storage.get(USER_KEY)
     return raw ? JSON.parse(raw) : null
   } catch {
     return null
@@ -15,18 +22,18 @@ const readStoredUser = () => {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(readStoredUser)
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY))
-  const [initialising, setInitialising] = useState(Boolean(localStorage.getItem(TOKEN_KEY)))
+  const [token, setToken] = useState(() => storage.get(TOKEN_KEY))
+  const [initialising, setInitialising] = useState(Boolean(storage.get(TOKEN_KEY)))
 
   useEffect(() => {
-    if (!localStorage.getItem(TOKEN_KEY)) return
+    if (!storage.get(TOKEN_KEY)) return
     let active = true
     authService
       .me()
       .then((profile) => {
         if (!active) return
         setUser(profile)
-        localStorage.setItem(USER_KEY, JSON.stringify(profile))
+        storage.set(USER_KEY, JSON.stringify(profile))
       })
       .catch((err) => {
         if (!active) return
@@ -49,11 +56,13 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const login = useCallback(async (username, password) => {
+  const login = useCallback(async (username, password, remember = true) => {
     const data = await authService.login({ username, password })
-    localStorage.setItem(TOKEN_KEY, data.token)
-    localStorage.setItem(REFRESH_KEY, data.refreshToken)
-    localStorage.setItem(USER_KEY, JSON.stringify(data.user))
+    // The storage choice must be made before the token is written.
+    setRemember(remember)
+    storage.set(TOKEN_KEY, data.token)
+    storage.set(REFRESH_KEY, data.refreshToken)
+    storage.set(USER_KEY, JSON.stringify(data.user))
     setToken(data.token)
     setUser(data.user)
     return data.user
@@ -73,7 +82,7 @@ export function AuthProvider({ children }) {
   const refreshProfile = useCallback(async () => {
     const profile = await authService.me()
     setUser(profile)
-    localStorage.setItem(USER_KEY, JSON.stringify(profile))
+    storage.set(USER_KEY, JSON.stringify(profile))
     return profile
   }, [])
 

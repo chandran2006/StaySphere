@@ -12,6 +12,7 @@ import com.staysphere.entity.Room;
 import com.staysphere.entity.Staff;
 import com.staysphere.entity.User;
 import com.staysphere.entity.Vendor;
+import com.staysphere.enums.AccountStatus;
 import com.staysphere.enums.BookingStatus;
 import com.staysphere.enums.PaymentStatus;
 import com.staysphere.enums.Priority;
@@ -62,7 +63,7 @@ public interface DocumentSearchOperations {
     Page<AuditLog> searchAuditLogs(String search, String action, LocalDate from, LocalDate to,
                                   Pageable pageable);
 
-    Page<User> searchUsers(String search, Pageable pageable);
+    Page<User> searchUsers(String search, AccountStatus status, String role, Pageable pageable);
 
     Page<InventoryTransaction> searchInventoryTransactions(Long amenityId, Pageable pageable);
 

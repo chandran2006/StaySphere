@@ -18,6 +18,7 @@ import java.util.function.Function;
 public class JwtUtil {
 
     public static final String CLAIM_TYPE = "token_type";
+    public static final String CLAIM_PASSWORD_STAMP = "pwd";
     public static final String TYPE_ACCESS = "access";
     public static final String TYPE_REFRESH = "refresh";
 
@@ -41,9 +42,38 @@ public class JwtUtil {
     }
 
     public String generateRefreshToken(UserDetails userDetails) {
+        return generateRefreshToken(userDetails, null);
+    }
+
+    /**
+     * Refresh token carrying a stamp of the current password hash, so changing or
+     * resetting the password invalidates refresh tokens issued before the change.
+     */
+    public String generateRefreshToken(UserDetails userDetails, String passwordStamp) {
         Map<String, Object> claims = new HashMap<>();
         claims.put(CLAIM_TYPE, TYPE_REFRESH);
+        if (passwordStamp != null) {
+            claims.put(CLAIM_PASSWORD_STAMP, passwordStamp);
+        }
         return generateToken(claims, userDetails, refreshExpirationMs);
+    }
+
+    /** Short deterministic stamp of a stored password hash (never the hash itself). */
+    public static String passwordStamp(String passwordHash) {
+        if (passwordHash == null) {
+            return null;
+        }
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(passwordHash.getBytes(StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest).substring(0, 16);
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is not available", ex);
+        }
+    }
+
+    public String extractPasswordStamp(String token) {
+        return extractClaim(token, claims -> claims.get(CLAIM_PASSWORD_STAMP, String.class));
     }
 
     public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {

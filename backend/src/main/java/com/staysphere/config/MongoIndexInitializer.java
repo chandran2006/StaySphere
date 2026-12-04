@@ -12,6 +12,7 @@ import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.index.IndexOperations;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -71,6 +72,17 @@ public class MongoIndexInitializer implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         UNIQUE.forEach(spec -> create(spec, true));
         LOOKUP.forEach(spec -> create(spec, false));
+        expireResetTokens();
+    }
+
+    /** Reset tokens are single-use and short lived; let MongoDB remove them. */
+    private void expireResetTokens() {
+        try {
+            mongoTemplate.indexOps("password_reset_tokens").ensureIndex(
+                    new Index().on("expiresAt", Sort.Direction.ASC).expire(Duration.ofMinutes(45)));
+        } catch (RuntimeException ex) {
+            log.warn("Could not create the password reset token TTL index: {}", ex.getMessage());
+        }
     }
 
     private void create(Spec spec, boolean unique) {

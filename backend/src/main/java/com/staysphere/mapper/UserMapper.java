@@ -25,6 +25,7 @@ public final class UserMapper {
                 user.isActive(),
                 roles,
                 user.getLastLoginAt(),
-                user.getCreatedAt());
+                user.getCreatedAt(),
+                user.effectiveStatus().name());
     }
 }
