@@ -21,7 +21,7 @@ import java.util.List;
 public class DemoBookingService extends BookingService {
 
     public DemoBookingService() {
-        super(null, null, null, null, null, null, null, null, null, null);
+        super(null, null, null, null, null, null, null, null);
     }
 
     @Override

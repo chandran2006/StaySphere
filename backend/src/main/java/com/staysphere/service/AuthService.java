@@ -14,7 +14,6 @@ import com.staysphere.security.JwtUtil;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -150,15 +149,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public Page<AuthDtos.UserResponse> listUsers(String search, Pageable pageable) {
-        Specification<User> spec = Specification.where(null);
-        if (search != null && !search.isBlank()) {
-            String term = "%" + search.trim().toLowerCase() + "%";
-            spec = spec.and((root, query, cb) -> cb.or(
-                    cb.like(cb.lower(root.get("username")), term),
-                    cb.like(cb.lower(root.get("fullName")), term),
-                    cb.like(cb.lower(root.get("email")), term)));
-        }
-        return userRepository.findAll(spec, pageable).map(UserMapper::toResponse);
+        return userRepository.searchUsers(search, pageable).map(UserMapper::toResponse);
     }
 
     @Transactional

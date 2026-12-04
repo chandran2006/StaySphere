@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Inserts the four application roles when they are missing.
- * Idempotent on Oracle and H2. Always runs so DataSeeder can find roles.
+ * Idempotent on MongoDB (roles are only inserted when missing). Always runs so
+ * DataSeeder can find the roles it assigns to the demo accounts.
  * Not active in demo mode — no database is available.
  */
 @Component

@@ -1,57 +1,54 @@
 package com.staysphere.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** Housekeeping supply item with stock level (table AMENITIES). Stock can never go negative. */
-@Entity
-@Table(name = "amenities")
+/** Housekeeping supply item with stock level (collection {@code amenities}). Stock can never go negative. */
+@Document(collection = "amenities")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Amenity {
+public class Amenity implements PersistableDocument {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "amenity_seq")
-    @SequenceGenerator(name = "amenity_seq", sequenceName = "seq_amenities", allocationSize = 1)
-    @Column(name = "amenity_id")
     private Long id;
 
-    @Column(name = "amenity_name", nullable = false, unique = true, length = 80)
     private String amenityName;
 
-    @Column(nullable = false, length = 20)
     private String unit;
 
-    @Column(name = "stock_quantity", nullable = false, precision = 12, scale = 2)
     private BigDecimal stockQuantity = BigDecimal.ZERO;
 
-    @Column(name = "reorder_level", nullable = false, precision = 12, scale = 2)
     private BigDecimal reorderLevel = BigDecimal.ZERO;
 
-    @Column(name = "unit_cost", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitCost = BigDecimal.ZERO;
 
-    @Column(name = "last_updated", nullable = false)
     private LocalDateTime lastUpdated;
 
-    @Column(nullable = false)
     private boolean active = true;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @PrePersist
-    void onCreate() {
+    @Override
+    public void beforeSave() {
         LocalDateTime now = LocalDateTime.now();
-        createdAt = now;
+        if (createdAt == null) {
+            createdAt = now;
+        }
         lastUpdated = now;
-        if (stockQuantity == null) stockQuantity = BigDecimal.ZERO;
+        if (stockQuantity == null) {
+            stockQuantity = BigDecimal.ZERO;
+        }
     }
 
     public boolean isLowStock() {

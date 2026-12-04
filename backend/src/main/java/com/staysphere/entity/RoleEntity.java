@@ -1,29 +1,27 @@
 package com.staysphere.entity;
 
 import com.staysphere.enums.Role;
-import jakarta.persistence.*;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 
-/** Role lookup row (table ROLES). */
-@Entity
-@Table(name = "roles")
+/** Role lookup document (collection {@code roles}). */
+@Document(collection = "roles")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class RoleEntity {
+public class RoleEntity implements PersistableDocument {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "role_seq")
-    @SequenceGenerator(name = "role_seq", sequenceName = "seq_roles", allocationSize = 1)
-    @Column(name = "role_id")
     private Long id;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role_name", nullable = false, unique = true, length = 30)
     private Role roleName;
 
-    @Column(length = 200)
     private String description;
 }

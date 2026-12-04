@@ -1,13 +1,20 @@
 package com.staysphere.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 
-/** Invoice line item (table BILL_LINES), snapshot of description and price. */
-@Entity
-@Table(name = "bill_lines")
+/**
+ * Invoice line, embedded inside {@link Bill}.
+ *
+ * <p>{@code lineType}, {@code description} and {@code unitPrice} are snapshots: later
+ * tariff changes never alter an issued invoice. The id comes from the
+ * {@code bill_lines} counter, assigned when the parent bill is first converted.</p>
+ */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -15,28 +22,15 @@ import java.math.BigDecimal;
 @Builder
 public class BillLine {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "bill_line_seq")
-    @SequenceGenerator(name = "bill_line_seq", sequenceName = "seq_bill_lines", allocationSize = 1)
-    @Column(name = "bill_line_id")
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "bill_id", nullable = false)
-    private Bill bill;
-
-    @Column(name = "line_type", nullable = false, length = 20)
     private String lineType;
 
-    @Column(nullable = false, length = 200)
     private String description;
 
-    @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal quantity;
 
-    @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 
-    @Column(name = "line_total", nullable = false, precision = 12, scale = 2)
     private BigDecimal lineTotal;
 }

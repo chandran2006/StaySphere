@@ -1,70 +1,55 @@
 package com.staysphere.entity;
 
 import com.staysphere.enums.RoomStatus;
-import jakarta.persistence.*;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.DBRef;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** Individual sellable room (table ROOMS). 120 rows are seeded initially. */
-@Entity
-@Table(name = "rooms")
+/** Individual sellable room (collection {@code rooms}). 120 documents are seeded initially. */
+@Document(collection = "rooms")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Room {
+public class Room implements PersistableDocument {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "room_seq")
-    @SequenceGenerator(name = "room_seq", sequenceName = "seq_rooms", allocationSize = 1)
-    @Column(name = "room_id")
     private Long id;
 
-    @Column(name = "room_number", nullable = false, unique = true, length = 10)
     private String roomNumber;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "room_type_id", nullable = false)
+    @DBRef
     private RoomType roomType;
 
-    @Column(name = "floor_number", nullable = false)
     private Integer floorNumber;
 
-    @Column(name = "max_capacity", nullable = false)
     private Integer maxCapacity;
 
-    @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal tariff;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private RoomStatus status;
 
-    @Column(length = 300)
     private String notes;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    @PrePersist
-    void onCreate() {
+    @Override
+    public void beforeSave() {
         LocalDateTime now = LocalDateTime.now();
         if (createdAt == null) {
             createdAt = now;
         }
-        if (updatedAt == null) {
-            updatedAt = now;
-        }
-    }
-
-    @PreUpdate
-    void onUpdate() {
-        updatedAt = LocalDateTime.now();
+        updatedAt = now;
     }
 }

@@ -1,54 +1,48 @@
 package com.staysphere.entity;
 
 import com.staysphere.enums.PaymentMethod;
-import jakarta.persistence.*;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.DBRef;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** Recorded payment against a bill (table PAYMENTS). No card data is ever stored. */
-@Entity
-@Table(name = "payments")
+/** Recorded payment against a bill (collection {@code payments}). No card data is ever stored. */
+@Document(collection = "payments")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Payment {
+public class Payment implements PersistableDocument {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "payment_seq")
-    @SequenceGenerator(name = "payment_seq", sequenceName = "seq_payments", allocationSize = 1)
-    @Column(name = "payment_id")
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "bill_id", nullable = false)
+    @DBRef
     private Bill bill;
 
-    @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private PaymentMethod method;
 
-    @Column(name = "reference_no", length = 60)
     private String referenceNo;
 
-    @Column(name = "paid_at", nullable = false)
     private LocalDateTime paidAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "received_by")
+    @DBRef
     private User receivedBy;
 
-    @Column(length = 300)
     private String notes;
 
-    @PrePersist
-    void onCreate() {
+    @Override
+    public void beforeSave() {
         if (paidAt == null) {
             paidAt = LocalDateTime.now();
         }

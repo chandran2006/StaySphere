@@ -2,13 +2,12 @@ package com.staysphere.repository;
 
 import com.staysphere.entity.MaintenanceRequest;
 import com.staysphere.enums.MaintenanceStatus;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 
 import java.util.List;
 
-public interface MaintenanceRequestRepository
-        extends JpaRepository<MaintenanceRequest, Long>, JpaSpecificationExecutor<MaintenanceRequest> {
+public interface MaintenanceRequestRepository extends MongoRepository<MaintenanceRequest, Long> {
 
     long countByStatusIn(List<MaintenanceStatus> statuses);
 
@@ -16,5 +15,6 @@ public interface MaintenanceRequestRepository
 
     List<MaintenanceRequest> findByStatusInOrderByReportedAtDesc(List<MaintenanceStatus> statuses);
 
+    @Query("{ 'room.$id': ?0, 'status': { $in: ?1 } }")
     List<MaintenanceRequest> findByRoomIdAndStatusIn(Long roomId, List<MaintenanceStatus> statuses);
 }

@@ -11,17 +11,14 @@ import com.staysphere.mapper.RoomMapper;
 import com.staysphere.repository.RoomRepository;
 import com.staysphere.repository.RoomTypeRepository;
 import com.staysphere.repository.HousekeepingTaskRepository;
-import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,24 +36,8 @@ public class RoomService {
     @Transactional(readOnly = true)
     public Page<RoomDtos.RoomResponse> search(String query, RoomStatus status, Long roomTypeId,
                                               Integer floor, Pageable pageable) {
-        Specification<Room> spec = (root, cq, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (query != null && !query.isBlank()) {
-                predicates.add(cb.like(cb.lower(root.get("roomNumber")),
-                        "%" + query.trim().toLowerCase() + "%"));
-            }
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
-            }
-            if (roomTypeId != null) {
-                predicates.add(cb.equal(root.get("roomType").get("id"), roomTypeId));
-            }
-            if (floor != null) {
-                predicates.add(cb.equal(root.get("floorNumber"), floor));
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
-        return roomRepository.findAll(spec, pageable).map(RoomMapper::toResponse);
+        return roomRepository.searchRooms(query, status, roomTypeId, floor, pageable)
+                .map(RoomMapper::toResponse);
     }
 
     @Transactional(readOnly = true)

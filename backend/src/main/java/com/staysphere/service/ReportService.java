@@ -243,8 +243,7 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public List<BillingDtos.BillResponse> guestInvoices(Long guestId) {
-        return billRepository.findAll((root, cq, cb) ->
-                        cb.equal(root.get("guest").get("id"), guestId))
-                .stream().map(com.staysphere.mapper.BillingMapper::toResponse).toList();
+        return billRepository.findByGuestId(guestId).stream()
+                .map(com.staysphere.mapper.BillingMapper::toResponse).toList();
     }
 }

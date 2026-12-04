@@ -10,11 +10,9 @@ import com.staysphere.exception.ResourceNotFoundException;
 import com.staysphere.mapper.PurchaseMapper;
 import com.staysphere.repository.*;
 import com.staysphere.security.CurrentUser;
-import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,14 +22,18 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Purchase order owner.
  *
- * <p>Stock is never increased before goods arrive: quantities are added to AMENITIES
- * only in {@link #receive}. Receiving is idempotent - re-posting the same delivery
- * quantities adds no extra stock and leaves the status unchanged.</p>
+ * <p>Stock is never increased before goods arrive: quantities are added to
+ * {@code amenities} only in {@link #receive}. The order lease serialises receiving
+ * and approvals, and only the delta between the requested cumulative received
+ * quantity and the stored one is added, so a repeated delivery post is idempotent.</p>
  */
 @Service
 @Profile("!demo")
@@ -50,23 +52,8 @@ public class PurchaseOrderService {
     @Transactional(readOnly = true)
     public Page<PurchaseDtos.PurchaseOrderResponse> search(PurchaseOrderStatus status, Long vendorId,
                                                            String query, Pageable pageable) {
-        Specification<PurchaseOrder> spec = (root, cq, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
-            }
-            if (vendorId != null) {
-                predicates.add(cb.equal(root.get("vendor").get("id"), vendorId));
-            }
-            if (query != null && !query.isBlank()) {
-                String term = "%" + query.trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("poNumber")), term),
-                        cb.like(cb.lower(root.get("vendor").get("vendorName")), term)));
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
-        return purchaseOrderRepository.findAll(spec, pageable).map(PurchaseMapper::toResponse);
+        return purchaseOrderRepository.searchPurchaseOrders(status, vendorId, query, pageable)
+                .map(PurchaseMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -106,7 +93,9 @@ public class PurchaseOrderService {
                     .setScale(2, RoundingMode.HALF_UP);
             total = total.add(lineTotal);
             po.addLine(PurchaseOrderLine.builder()
-                    .amenity(amenity)
+                    .amenityId(amenity.getId())
+                    .amenityName(amenity.getAmenityName())
+                    .unit(amenity.getUnit())
                     .quantity(line.quantity())
                     .unitPrice(line.unitPrice())
                     .lineTotal(lineTotal)
@@ -139,18 +128,19 @@ public class PurchaseOrderService {
 
     @Transactional
     public PurchaseDtos.PurchaseOrderResponse approve(Long id) {
-        PurchaseOrder po = purchaseOrderRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found: " + id));
-        if (po.getStatus() == PurchaseOrderStatus.APPROVED) {
-            return PurchaseMapper.toResponse(po);
-        }
-        if (po.getStatus() != PurchaseOrderStatus.PENDING_APPROVAL) {
-            throw new BusinessException("Only orders pending approval can be approved");
-        }
-        po.setStatus(PurchaseOrderStatus.APPROVED);
-        po.setApprovedBy(currentUser.idOrNull() == null ? null : currentUser.entity());
-        po.setApprovedAt(LocalDateTime.now());
-        purchaseOrderRepository.save(po);
+        PurchaseOrder po = purchaseOrderRepository.withLock("purchase-order:" + id, () -> {
+            PurchaseOrder locked = require(id);
+            if (locked.getStatus() == PurchaseOrderStatus.APPROVED) {
+                return locked;
+            }
+            if (locked.getStatus() != PurchaseOrderStatus.PENDING_APPROVAL) {
+                throw new BusinessException("Only orders pending approval can be approved");
+            }
+            locked.setStatus(PurchaseOrderStatus.APPROVED);
+            locked.setApprovedBy(currentUser.idOrNull() == null ? null : currentUser.entity());
+            locked.setApprovedAt(LocalDateTime.now());
+            return purchaseOrderRepository.save(locked);
+        });
         auditService.log("PURCHASE_ORDER_APPROVED", "PURCHASE_ORDER", po.getId(),
                 po.getPoNumber() + " approved");
         return PurchaseMapper.toResponse(po);
@@ -192,8 +182,15 @@ public class PurchaseOrderService {
      */
     @Transactional
     public PurchaseDtos.PurchaseOrderResponse receive(Long id, PurchaseDtos.ReceiveRequest request) {
-        PurchaseOrder po = purchaseOrderRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found: " + id));
+        PurchaseOrder po = purchaseOrderRepository.withLock("purchase-order:" + id,
+                () -> postReceipt(id, request));
+        auditService.log("PURCHASE_ORDER_RECEIVED", "PURCHASE_ORDER", po.getId(),
+                po.getPoNumber() + " receiving posted; status " + po.getStatus());
+        return PurchaseMapper.toResponse(po);
+    }
+
+    private PurchaseOrder postReceipt(Long id, PurchaseDtos.ReceiveRequest request) {
+        PurchaseOrder po = require(id);
         if (!po.getStatus().isReceivable()) {
             throw new BusinessException("Order in status " + po.getStatus()
                     + " cannot receive stock. Approve or place the order first.");
@@ -209,7 +206,7 @@ public class PurchaseOrderService {
             }
             BigDecimal newTotal = update.receivedQuantity().setScale(2, RoundingMode.HALF_UP);
             if (newTotal.compareTo(line.getQuantity()) > 0) {
-                throw new BusinessException("Received quantity for " + line.getAmenity().getAmenityName()
+                throw new BusinessException("Received quantity for " + line.getAmenityName()
                         + " exceeds ordered quantity " + line.getQuantity());
             }
             BigDecimal delta = newTotal.subtract(line.getReceivedQuantity());
@@ -217,8 +214,7 @@ public class PurchaseOrderService {
                 throw new BusinessException("Received quantity cannot be reduced once posted");
             }
             if (delta.compareTo(BigDecimal.ZERO) > 0) {
-                Amenity amenity = inventoryService.lockEntity(line.getAmenity().getId());
-                inventoryService.applyReceipt(amenity, delta, line.getUnitPrice(),
+                inventoryService.applyReceipt(line.getAmenityId(), delta, line.getUnitPrice(),
                         "PURCHASE_ORDER", po.getId(),
                         "Received against " + po.getPoNumber()
                                 + (request.notes() == null ? "" : " - " + request.notes()));
@@ -236,11 +232,7 @@ public class PurchaseOrderService {
         } else if (anyReceived) {
             po.setStatus(PurchaseOrderStatus.PARTIALLY_RECEIVED);
         }
-        purchaseOrderRepository.save(po);
-
-        auditService.log("PURCHASE_ORDER_RECEIVED", "PURCHASE_ORDER", po.getId(),
-                po.getPoNumber() + " receiving posted; status " + po.getStatus());
-        return PurchaseMapper.toResponse(po);
+        return purchaseOrderRepository.save(po);
     }
 
     private String nextPoNumber() {

@@ -13,12 +13,9 @@ import com.staysphere.exception.RoomNotAvailableException;
 import com.staysphere.mapper.BookingMapper;
 import com.staysphere.repository.*;
 import com.staysphere.security.CurrentUser;
-import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +24,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -35,11 +31,11 @@ import java.util.UUID;
 /**
  * Booking owner.
  *
- * <p>Java mode (default): the room row is locked with {@code SELECT ... FOR UPDATE},
- * the overlap query runs under that lock and the booking is inserted in the same
- * transaction, so concurrent attempts can never both succeed. PL/SQL mode delegates
- * the identical rules to the BOOK_ROOM procedure. The REST layer never depends on a
- * frontend availability check.</p>
+ * <p>The room lease ({@code DocumentLockOperations}) is taken before the overlap
+ * query, and both run inside it, so concurrent attempts for the same room cannot
+ * both succeed - the MongoDB equivalent of the previous Oracle row lock. The
+ * overlap rule itself is unchanged: {@code existing.checkIn < requested.checkOut}
+ * and {@code existing.checkOut > requested.checkIn}.</p>
  */
 @Service
 @Profile("!demo")
@@ -56,8 +52,6 @@ public class BookingService {
     private final TariffService tariffService;
     private final AuditService auditService;
     private final CurrentUser currentUser;
-    private final ObjectProvider<BookingPlsqlGateway> plsqlGateway;
-    private final org.springframework.core.env.Environment environment;
 
     // ------------------------------------------------------------------ reads
 
@@ -65,35 +59,8 @@ public class BookingService {
     public Page<BookingDtos.BookingResponse> search(BookingStatus status, Long guestId, Long roomId,
                                                     LocalDate from, LocalDate to, String query,
                                                     Pageable pageable) {
-        Specification<Booking> spec = (root, cq, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
-            }
-            if (guestId != null) {
-                predicates.add(cb.equal(root.get("guest").get("id"), guestId));
-            }
-            if (roomId != null) {
-                predicates.add(cb.equal(root.get("room").get("id"), roomId));
-            }
-            if (from != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("checkOutDate"), from));
-            }
-            if (to != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("checkInDate"), to));
-            }
-            if (query != null && !query.isBlank()) {
-                String term = "%" + query.trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("bookingRef")), term),
-                        cb.like(cb.lower(root.get("guest").get("firstName")), term),
-                        cb.like(cb.lower(root.get("guest").get("lastName")), term),
-                        cb.like(cb.lower(root.get("guest").get("phone")), term),
-                        cb.like(cb.lower(root.get("room").get("roomNumber")), term)));
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
-        return bookingRepository.findAll(spec, pageable).map(this::toResponse);
+        return bookingRepository.searchBookings(status, guestId, roomId, from, to, query, pageable)
+                .map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -130,21 +97,19 @@ public class BookingService {
         if (!guest.isActive()) {
             throw new BusinessException("Guest record is deactivated");
         }
-
-        if (environment.getProperty("staysphere.booking.plsql-enabled", Boolean.class, false)
-                && plsqlGateway.getIfAvailable() != null) {
-            Long id = plsqlGateway.getObject().bookRoom(
-                    guest.getId(), request.roomId(), request.checkInDate(), request.checkOutDate(),
-                    request.adults(), request.children() == null ? 0 : request.children(),
-                    request.specialRequests());
-            auditService.log("BOOKING_CREATED", "BOOKING", id, "Created via PL/SQL BOOK_ROOM");
-            return toResponse(require(id));
-        }
-
-        // --- Java mode: lock the room row, then re-check overlap inside the same transaction.
-        Room room = roomRepository.findByIdForUpdate(request.roomId())
-                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
         int children = request.children() == null ? 0 : request.children();
+
+        Booking booking = roomRepository.withLock("room:" + request.roomId(),
+                () -> reserve(guest, request, children));
+        auditService.log("BOOKING_CREATED", "BOOKING", booking.getId(),
+                "Booking " + booking.getBookingRef() + " for " + guest.getFullName()
+                        + ", room " + booking.getRoom().getRoomNumber());
+        return toResponse(booking);
+    }
+
+    private Booking reserve(Guest guest, BookingDtos.BookingRequest request, int children) {
+        Room room = roomRepository.findById(request.roomId())
+                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
         ensureBookable(room, request.adults(), children);
 
         List<Booking> conflicts = bookingRepository.findOverlapping(
@@ -181,11 +146,7 @@ public class BookingService {
             room.setStatus(RoomStatus.RESERVED);
             roomRepository.save(room);
         }
-
-        auditService.log("BOOKING_CREATED", "BOOKING", booking.getId(),
-                "Booking " + booking.getBookingRef() + " for " + guest.getFullName()
-                        + ", room " + room.getRoomNumber());
-        return toResponse(booking);
+        return booking;
     }
 
     // ---------------------------------------------------------------- modify
@@ -200,11 +161,22 @@ public class BookingService {
             throw new BusinessException("Only confirmed or pending bookings can be modified");
         }
         validateDates(request.checkInDate(), request.checkOutDate());
-
-        Room room = roomRepository.findByIdForUpdate(
-                        request.roomId() == null ? booking.getRoom().getId() : request.roomId())
-                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
         int children = request.children() == null ? 0 : request.children();
+        Long roomId = request.roomId() == null ? booking.getRoom().getId() : request.roomId();
+
+        Room room = roomRepository.withLock("room:" + roomId,
+                () -> rebook(booking, request, children, roomId));
+
+        auditService.log("BOOKING_MODIFIED", "BOOKING", booking.getId(),
+                "Booking " + booking.getBookingRef() + " re-dated to "
+                        + request.checkInDate() + " - " + request.checkOutDate());
+        return toResponse(booking);
+    }
+
+    private Room rebook(Booking booking, BookingDtos.BookingModifyRequest request, int children,
+                        Long roomId) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
         ensureBookable(room, request.adults(), children);
 
         List<Booking> conflicts = bookingRepository.findOverlapping(
@@ -226,11 +198,7 @@ public class BookingService {
         booking.setTotalAmount(quote.totalAmount());
         booking.setSeasonCode(quote.seasonCode());
         bookingRepository.save(booking);
-
-        auditService.log("BOOKING_MODIFIED", "BOOKING", booking.getId(),
-                "Booking " + booking.getBookingRef() + " re-dated to "
-                        + request.checkInDate() + " - " + request.checkOutDate());
-        return toResponse(booking);
+        return room;
     }
 
     // ---------------------------------------------------------------- cancel
@@ -253,12 +221,14 @@ public class BookingService {
         bookingRepository.save(booking);
 
         Room room = booking.getRoom();
-        if (room.getStatus() == RoomStatus.RESERVED
-                && bookingRepository.findOverlapping(room.getId(), LocalDate.now(),
-                        LocalDate.now().plusDays(1), id).isEmpty()) {
-            room.setStatus(RoomStatus.AVAILABLE);
-            roomRepository.save(room);
-        }
+        roomRepository.withLock("room:" + room.getId(), () -> {
+            if (room.getStatus() == RoomStatus.RESERVED
+                    && bookingRepository.findOverlapping(room.getId(), LocalDate.now(),
+                            LocalDate.now().plusDays(1), id).isEmpty()) {
+                room.setStatus(RoomStatus.AVAILABLE);
+                roomRepository.save(room);
+            }
+        });
         auditService.log("BOOKING_CANCELLED", "BOOKING", booking.getId(),
                 "Booking " + booking.getBookingRef() + " cancelled. Reason: " + reason);
         return toResponse(booking);

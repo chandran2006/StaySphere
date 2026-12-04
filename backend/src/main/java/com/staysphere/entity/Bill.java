@@ -1,102 +1,88 @@
 package com.staysphere.entity;
 
 import com.staysphere.enums.PaymentStatus;
-import jakarta.persistence.*;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.DBRef;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Invoice header (table BILLS). One bill per booking - enforced by a unique constraint. */
-@Entity
-@Table(name = "bills")
+/**
+ * Invoice header (collection {@code bills}). One bill per booking - enforced by a unique
+ * index on {@code booking.$id}. Lines are embedded documents: an invoice is always read
+ * and written as a whole, so they are stored inside the bill.
+ */
+@Document(collection = "bills")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Bill {
+public class Bill implements PersistableDocument {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "bill_seq")
-    @SequenceGenerator(name = "bill_seq", sequenceName = "seq_bills", allocationSize = 1)
-    @Column(name = "bill_id")
     private Long id;
 
-    @Column(name = "bill_number", nullable = false, unique = true, length = 24)
     private String billNumber;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "booking_id", nullable = false, unique = true)
+    @DBRef
     private Booking booking;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "guest_id", nullable = false)
+    @DBRef
     private Guest guest;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "check_in_id")
+    @DBRef
     private CheckIn checkIn;
 
-    @Column(name = "room_charges", nullable = false, precision = 12, scale = 2)
     private BigDecimal roomCharges = BigDecimal.ZERO;
 
-    @Column(name = "additional_services", nullable = false, precision = 12, scale = 2)
     private BigDecimal additionalServices = BigDecimal.ZERO;
 
-    @Column(name = "food_charges", nullable = false, precision = 12, scale = 2)
     private BigDecimal foodCharges = BigDecimal.ZERO;
 
-    @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal subtotal = BigDecimal.ZERO;
 
-    @Column(name = "tax_rate", nullable = false, precision = 5, scale = 4)
     private BigDecimal taxRate = BigDecimal.ZERO;
 
-    @Column(name = "tax_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal taxAmount = BigDecimal.ZERO;
 
-    @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal discount = BigDecimal.ZERO;
 
-    @Column(name = "grand_total", nullable = false, precision = 12, scale = 2)
     private BigDecimal grandTotal = BigDecimal.ZERO;
 
-    @Column(name = "amount_paid", nullable = false, precision = 12, scale = 2)
     private BigDecimal amountPaid = BigDecimal.ZERO;
 
-    @Column(name = "balance_due", nullable = false, precision = 12, scale = 2)
     private BigDecimal balanceDue = BigDecimal.ZERO;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "payment_status", nullable = false, length = 20)
     private PaymentStatus paymentStatus = PaymentStatus.PENDING;
 
-    @Column(name = "generated_at", nullable = false)
     private LocalDateTime generatedAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "generated_by")
+    @DBRef
     private User generatedBy;
 
-    @Column(length = 300)
     private String notes;
 
-    @OneToMany(mappedBy = "bill", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Builder.Default
     private List<BillLine> lines = new ArrayList<>();
 
-    @PrePersist
-    void onCreate() {
+    @Override
+    public void beforeSave() {
         if (generatedAt == null) {
             generatedAt = LocalDateTime.now();
         }
     }
 
+    /** The line id is assigned by {@code MongoLifecycleCallbacks} on first save. */
     public void addLine(BillLine line) {
-        line.setBill(this);
         lines.add(line);
     }
 }

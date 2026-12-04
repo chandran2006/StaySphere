@@ -10,16 +10,13 @@ import com.staysphere.mapper.PurchaseMapper;
 import com.staysphere.mapper.VendorMapper;
 import com.staysphere.repository.PurchaseOrderRepository;
 import com.staysphere.repository.VendorRepository;
-import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -33,22 +30,8 @@ public class VendorService {
 
     @Transactional(readOnly = true)
     public Page<VendorDtos.VendorResponse> search(String query, VendorStatus status, Pageable pageable) {
-        Specification<Vendor> spec = (root, cq, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (query != null && !query.isBlank()) {
-                String term = "%" + query.trim().toLowerCase() + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("vendorName")), term),
-                        cb.like(cb.lower(root.get("contactPerson")), term),
-                        cb.like(cb.lower(root.get("email")), term),
-                        cb.like(root.get("phone"), term)));
-            }
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
-        return vendorRepository.findAll(spec, pageable).map(VendorMapper::toResponse);
+        return vendorRepository.searchVendors(query, status, pageable)
+                .map(VendorMapper::toResponse);
     }
 
     @Transactional(readOnly = true)

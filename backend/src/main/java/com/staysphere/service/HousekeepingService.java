@@ -20,11 +20,9 @@ import com.staysphere.repository.MaintenanceRequestRepository;
 import com.staysphere.repository.RoomRepository;
 import com.staysphere.repository.StaffRepository;
 import com.staysphere.security.CurrentUser;
-import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,25 +50,8 @@ public class HousekeepingService {
     public Page<HousekeepingDtos.TaskResponse> search(TaskStatus status, Priority priority, Long roomId,
                                                       Long staffId, boolean mineOnly, Pageable pageable) {
         Long myStaffId = mineOnly ? currentStaffId() : staffId;
-        Specification<HousekeepingTask> spec = (root, cq, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
-            }
-            if (priority != null) {
-                predicates.add(cb.equal(root.get("priority"), priority));
-            }
-            if (roomId != null) {
-                predicates.add(cb.equal(root.get("room").get("id"), roomId));
-            }
-            if (myStaffId != null) {
-                predicates.add(cb.equal(root.get("assignedStaff").get("id"), myStaffId));
-            } else if (mineOnly) {
-                predicates.add(cb.disjunction());
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
-        return taskRepository.findAll(spec, pageable).map(HousekeepingMapper::toResponse);
+        return taskRepository.searchTasks(status, priority, roomId, staffId, mineOnly, myStaffId, pageable)
+                .map(HousekeepingMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -222,10 +203,10 @@ public class HousekeepingService {
 
     @Transactional(readOnly = true)
     public List<HousekeepingDtos.TaskResponse> roomsAwaitingCleaning() {
-        return taskRepository.findAll((root, cq, cb) -> cb.and(
-                        root.get("status").in(TaskStatus.PENDING, TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS),
-                        cb.equal(root.get("room").get("status"), RoomStatus.CLEANING)))
-                .stream().map(HousekeepingMapper::toResponse).toList();
+        List<Long> cleaningRooms = roomRepository.findByStatusIn(List.of(RoomStatus.CLEANING)).stream()
+                .map(Room::getId).toList();
+        return taskRepository.openTasksForRooms(cleaningRooms).stream()
+                .map(HousekeepingMapper::toResponse).toList();
     }
 
     // ------------------------------------------------------------ maintenance

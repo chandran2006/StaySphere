@@ -2,16 +2,15 @@ package com.staysphere.repository;
 
 import com.staysphere.entity.Booking;
 import com.staysphere.enums.BookingStatus;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpecificationExecutor<Booking> {
+public interface BookingRepository extends MongoRepository<Booking, Long>,
+        DocumentSearchOperations, DocumentAnalyticsOperations, DocumentLockOperations {
 
     Optional<Booking> findByBookingRef(String bookingRef);
 
@@ -31,48 +30,21 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
 
     List<Booking> findByCheckOutDateAndStatusOrderByBookingRef(LocalDate date, BookingStatus status);
 
-    @Query("""
-            select b from Booking b
-            where b.room.id = :roomId
-              and b.status in (com.staysphere.enums.BookingStatus.PENDING,
-                               com.staysphere.enums.BookingStatus.CONFIRMED,
-                               com.staysphere.enums.BookingStatus.CHECKED_IN)
-              and b.checkInDate < :checkOut
-              and b.checkOutDate > :checkIn
-              and (:excludeId is null or b.id <> :excludeId)
-            """)
-    List<Booking> findOverlapping(@Param("roomId") Long roomId,
-                                  @Param("checkIn") LocalDate checkIn,
-                                  @Param("checkOut") LocalDate checkOut,
-                                  @Param("excludeId") Long excludeId);
+    /**
+     * Overlap follows existing_check_in &lt; requested_check_out AND
+     * existing_check_out &gt; requested_check_in, only for statuses that hold the
+     * room. A null {@code excludeId} matches every document ({@code $ne: null}).
+     */
+    @Query("{ 'room.$id': ?0, "
+            + "'status': { $in: ['PENDING', 'CONFIRMED', 'CHECKED_IN'] }, "
+            + "'checkInDate': { $lt: ?2 }, "
+            + "'checkOutDate': { $gt: ?1 }, "
+            + "'_id': { $ne: ?3 } }")
+    List<Booking> findOverlapping(Long roomId, LocalDate checkIn, LocalDate checkOut, Long excludeId);
 
-    @Query("select b.status, count(b) from Booking b group by b.status")
-    List<Object[]> countGroupedByStatus();
+    @Query(value = "{ 'checkInDate': { $gte: ?0, $lte: ?1 } }", sort = "{ 'checkInDate': 1 }")
+    List<Booking> findForPeriod(LocalDate from, LocalDate to);
 
-    @Query("""
-            select year(b.checkInDate), month(b.checkInDate), count(b)
-            from Booking b
-            where b.checkInDate >= :from
-            group by year(b.checkInDate), month(b.checkInDate)
-            """)
-    List<Object[]> monthlyBookingTrend(@Param("from") LocalDate from);
-
-    @Query("select b from Booking b where b.checkInDate between :from and :to order by b.checkInDate")
-    List<Booking> findForPeriod(@Param("from") LocalDate from, @Param("to") LocalDate to);
-
-    @Query("""
-            select count(b) from Booking b
-            where b.guest.id = :guestId
-              and b.status in (com.staysphere.enums.BookingStatus.CHECKED_OUT,
-                               com.staysphere.enums.BookingStatus.CHECKED_IN)
-            """)
-    long countCompletedStaysByGuest(@Param("guestId") Long guestId);
-
-    @Query("""
-            select b.guest.id, count(b) from Booking b
-            where b.status = com.staysphere.enums.BookingStatus.CHECKED_OUT
-            group by b.guest.id
-            having count(b) > 1
-            """)
-    List<Object[]> repeatGuests();
+    @Query(value = "{ 'guest.$id': ?0 }", sort = "{ 'checkInDate': -1 }")
+    List<Booking> findByGuestIdOrderByCheckInDateDesc(Long guestId);
 }

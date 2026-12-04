@@ -10,12 +10,10 @@ import com.staysphere.exception.ResourceNotFoundException;
 import com.staysphere.mapper.BillingMapper;
 import com.staysphere.repository.*;
 import com.staysphere.security.CurrentUser;
-import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +23,6 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -33,8 +30,9 @@ import java.util.UUID;
 /**
  * Billing owner. Every monetary value is calculated server-side; the client can only
  * propose service charges, never the totals. A booking can have at most one bill
- * (unique constraint on BILLS.BOOKING_ID), so repeated check-out calls cannot duplicate
- * an invoice.
+ * (unique index on {@code bills.booking.$id}), so repeated check-out calls cannot
+ * duplicate an invoice. Payment postings take the bill lease, so a repeated request
+ * reference is never charged twice.
  */
 @Service
 @Profile("!demo")
@@ -64,22 +62,7 @@ public class BillingService {
 
     @Transactional(readOnly = true)
     public Page<BillingDtos.BillResponse> search(PaymentStatus status, String query, Pageable pageable) {
-        Specification<Bill> spec = (root, cq, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (status != null) {
-                predicates.add(cb.equal(root.get("paymentStatus"), status));
-            }
-            if (query != null && !query.isBlank()) {
-                String term = "%" + query.trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("billNumber")), term),
-                        cb.like(cb.lower(root.get("guest").get("firstName")), term),
-                        cb.like(cb.lower(root.get("guest").get("lastName")), term),
-                        cb.like(cb.lower(root.get("booking").get("bookingRef")), term)));
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
-        return billRepository.findAll(spec, pageable).map(BillingMapper::toResponse);
+        return billRepository.searchBills(status, query, pageable).map(BillingMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -111,25 +94,28 @@ public class BillingService {
     public BillingDtos.BillResponse create(BillingDtos.CreateBillRequest request) {
         Booking booking = bookingRepository.findById(request.bookingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
-        if (billRepository.existsByBookingId(booking.getId())) {
-            throw new ConflictException("An invoice already exists for this booking");
-        }
-        Bill bill = generateBill(booking,
-                request.foodCharges(), request.additionalServices(), request.discount(), request.notes());
+        Bill bill = billRepository.withLock("bill-booking:" + booking.getId(), () -> {
+            if (billRepository.existsByBookingId(booking.getId())) {
+                throw new ConflictException("An invoice already exists for this booking");
+            }
+            return generateBill(booking,
+                    request.foodCharges(), request.additionalServices(), request.discount(), request.notes());
+        });
         auditService.log("BILL_GENERATED", "BILL", bill.getId(),
                 "Invoice " + bill.getBillNumber() + " for booking " + booking.getBookingRef());
         return BillingMapper.toResponse(bill);
     }
 
     /**
-     * Idempotent get-or-create used by check-out: an existing invoice is returned untouched
-     * so historical amounts are preserved.
+     * Idempotent get-or-create used by check-out: an existing invoice is returned
+     * untouched so historical amounts are preserved.
      */
     @Transactional
     public Bill getOrCreateBill(Booking booking, BigDecimal food, BigDecimal additional,
                                 BigDecimal discount, String notes) {
-        return billRepository.findByBookingId(booking.getId())
-                .orElseGet(() -> generateBill(booking, food, additional, discount, notes));
+        return billRepository.withLock("bill-booking:" + booking.getId(), () ->
+                billRepository.findByBookingId(booking.getId())
+                        .orElseGet(() -> generateBill(booking, food, additional, discount, notes)));
     }
 
     private Bill generateBill(Booking booking, BigDecimal food, BigDecimal additional,
@@ -206,14 +192,21 @@ public class BillingService {
 
     @Transactional
     public BillingDtos.PaymentResponse addPayment(Long billId, BillingDtos.PaymentRequest request) {
-        Bill bill = billRepository.findByIdForUpdate(billId)
+        Payment payment = billRepository.withLock("bill:" + billId, () -> post(billId, request));
+        auditService.log("PAYMENT_RECORDED", "BILL", billId,
+                "Received " + request.amount() + " via " + request.method());
+        return BillingMapper.toResponse(payment);
+    }
+
+    private Payment post(Long billId, BillingDtos.PaymentRequest request) {
+        Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bill not found: " + billId));
 
         // Idempotent retry: the same reference on the same bill is not charged twice.
         if (request.referenceNo() != null && !request.referenceNo().isBlank()) {
             var existing = paymentRepository.findFirstByBillIdAndReferenceNo(billId, request.referenceNo());
             if (existing.isPresent()) {
-                return BillingMapper.toResponse(existing.get());
+                return existing.get();
             }
         }
 
@@ -245,10 +238,7 @@ public class BillingService {
         bill.setPaymentStatus(bill.getBalanceDue().compareTo(BigDecimal.ZERO) == 0
                 ? PaymentStatus.PAID : PaymentStatus.PARTIALLY_PAID);
         billRepository.save(bill);
-
-        auditService.log("PAYMENT_RECORDED", "BILL", bill.getId(),
-                "Received " + request.amount() + " via " + request.method());
-        return BillingMapper.toResponse(payment);
+        return payment;
     }
 
     private static BigDecimal zeroIfNull(BigDecimal value) {

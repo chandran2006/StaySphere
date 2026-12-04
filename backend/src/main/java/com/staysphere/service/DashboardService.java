@@ -185,21 +185,14 @@ public class DashboardService {
         boolean isAdmin = currentUser.username().equals("anonymous")
                 || currentUser.entity().hasRole(Role.ADMIN);
         if (isAdmin) {
-            return taskRepository.findAll(PageRequest.of(0, 20,
-                            Sort.by(Sort.Direction.DESC, "createdAt")))
-                    .getContent().stream().map(HousekeepingMapper::toResponse).toList();
+            return taskRepository.visibleTasks(null, true,
+                            PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"))).stream()
+                    .map(HousekeepingMapper::toResponse).toList();
         }
         Long staffId = staffRepository.findByUserId(currentUser.idOrNull())
                 .map(Staff::getId).orElse(null);
-        return taskRepository.findAll((root, cq, cb) -> {
-            var mine = staffId == null
-                    ? cb.disjunction()
-                    : cb.equal(root.get("assignedStaff").get("id"), staffId);
-            var unassigned = cb.and(
-                    cb.isNull(root.get("assignedStaff")),
-                    cb.equal(root.get("status"), TaskStatus.PENDING));
-            return cb.or(mine, unassigned);
-        }, PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "priority"))).getContent().stream()
+        return taskRepository.visibleTasks(staffId, false,
+                        PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "priority"))).stream()
                 .map(HousekeepingMapper::toResponse).toList();
     }
 
@@ -292,7 +285,7 @@ public class DashboardService {
     }
 
     private List<DashboardDtos.ChartPoint> bookingStatusDistribution() {
-        return bookingRepository.countGroupedByStatus().stream()
+        return bookingRepository.countBookingsGroupedByStatus().stream()
                 .map(row -> new DashboardDtos.ChartPoint(
                         ((BookingStatus) row[0]).name(),
                         BigDecimal.valueOf(((Number) row[1]).longValue())))

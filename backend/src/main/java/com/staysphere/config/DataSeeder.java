@@ -541,7 +541,9 @@ public class DataSeeder implements ApplicationRunner {
             BigDecimal lineTotal = qty.multiply(price).setScale(2, RoundingMode.HALF_UP);
             total = total.add(lineTotal);
             po.addLine(PurchaseOrderLine.builder()
-                    .amenity(amenity)
+                    .amenityId(amenity.getId())
+                    .amenityName(amenity.getAmenityName())
+                    .unit(amenity.getUnit())
                     .quantity(qty)
                     .unitPrice(price)
                     .lineTotal(lineTotal)

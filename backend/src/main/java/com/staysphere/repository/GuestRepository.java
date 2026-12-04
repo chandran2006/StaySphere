@@ -1,15 +1,12 @@
 package com.staysphere.repository;
 
 import com.staysphere.entity.Guest;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
-import java.math.BigDecimal;
 import java.util.Optional;
 
-public interface GuestRepository extends JpaRepository<Guest, Long>, JpaSpecificationExecutor<Guest> {
+public interface GuestRepository extends MongoRepository<Guest, Long>,
+        DocumentSearchOperations, DocumentAnalyticsOperations {
 
     Optional<Guest> findByEmailIgnoreCase(String email);
 
@@ -18,12 +15,4 @@ public interface GuestRepository extends JpaRepository<Guest, Long>, JpaSpecific
     boolean existsByIdProofNumber(String idProofNumber);
 
     long countByActiveTrue();
-
-    /** Total amount paid across all of a guest's bills (function GET_GUEST_TOTAL_SPENDING equivalent). */
-    @Query("""
-            select coalesce(sum(p.amount), 0)
-            from Payment p
-            where p.bill.guest.id = :guestId
-            """)
-    BigDecimal totalSpendingByGuest(@Param("guestId") Long guestId);
 }

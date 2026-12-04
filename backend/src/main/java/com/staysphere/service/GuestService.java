@@ -10,16 +10,13 @@ import com.staysphere.mapper.BillingMapper;
 import com.staysphere.mapper.BookingMapper;
 import com.staysphere.mapper.GuestMapper;
 import com.staysphere.repository.*;
-import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -35,23 +32,7 @@ public class GuestService {
 
     @Transactional(readOnly = true)
     public Page<GuestDtos.GuestResponse> search(String query, Boolean active, Pageable pageable) {
-        Specification<Guest> spec = (root, cq, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (query != null && !query.isBlank()) {
-                String term = "%" + query.trim().toLowerCase() + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("firstName")), term),
-                        cb.like(cb.lower(root.get("lastName")), term),
-                        cb.like(cb.lower(root.get("email")), term),
-                        cb.like(root.get("phone"), term),
-                        cb.like(cb.lower(root.get("idProofNumber")), term)));
-            }
-            if (active != null) {
-                predicates.add(cb.equal(root.get("active"), active));
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
-        return guestRepository.findAll(spec, pageable).map(GuestMapper::toResponse);
+        return guestRepository.searchGuests(query, active, pageable).map(GuestMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -62,19 +43,10 @@ public class GuestService {
     @Transactional(readOnly = true)
     public GuestDtos.GuestDetailResponse detail(Long id) {
         Guest guest = require(id);
-        long stays = bookingRepository.countCompletedStaysByGuest(id);
-        long activeBookings = bookingRepository.findAll(
-                        (root, cq, cb) -> cb.and(
-                                cb.equal(root.get("guest").get("id"), id),
-                                root.get("status").in(
-                                        com.staysphere.enums.BookingStatus.PENDING,
-                                        com.staysphere.enums.BookingStatus.CONFIRMED,
-                                        com.staysphere.enums.BookingStatus.CHECKED_IN)))
-                .size();
         return new GuestDtos.GuestDetailResponse(
                 GuestMapper.toResponse(guest),
-                stays,
-                activeBookings,
+                bookingRepository.countCompletedStaysByGuest(id),
+                bookingRepository.countActiveBookingsForGuest(id),
                 guestRepository.totalSpendingByGuest(id));
     }
 
@@ -137,11 +109,7 @@ public class GuestService {
         if (!guest.isActive()) {
             return;
         }
-        boolean hasActiveStay = bookingRepository.findAll((root, cq, cb) -> cb.and(
-                cb.equal(root.get("guest").get("id"), id),
-                root.get("status").in(com.staysphere.enums.BookingStatus.CONFIRMED,
-                        com.staysphere.enums.BookingStatus.CHECKED_IN))).size() > 0;
-        if (hasActiveStay) {
+        if (bookingRepository.countActiveBookingsForGuest(id) > 0) {
             throw new ConflictException("Cannot deactivate a guest with active or upcoming bookings");
         }
         guest.setActive(false);
@@ -152,11 +120,7 @@ public class GuestService {
     @Transactional(readOnly = true)
     public List<BookingDtos.BookingResponse> bookings(Long guestId) {
         require(guestId);
-        return bookingRepository.findAll((root, cq, cb) ->
-                        cb.equal(root.get("guest").get("id"), guestId),
-                        org.springframework.data.domain.Sort.by(
-                                org.springframework.data.domain.Sort.Direction.DESC, "checkInDate"))
-                .stream()
+        return bookingRepository.findByGuestIdOrderByCheckInDateDesc(guestId).stream()
                 .map(b -> BookingMapper.toResponse(b,
                         checkInRepository.existsByBookingId(b.getId()),
                         billRepository.existsByBookingId(b.getId())))
@@ -166,11 +130,8 @@ public class GuestService {
     @Transactional(readOnly = true)
     public List<BillingDtos.BillResponse> bills(Long guestId) {
         require(guestId);
-        return billRepository.findAll((root, cq, cb) ->
-                        cb.equal(root.get("guest").get("id"), guestId),
-                        org.springframework.data.domain.Sort.by(
-                                org.springframework.data.domain.Sort.Direction.DESC, "generatedAt"))
-                .stream().map(BillingMapper::toResponse).toList();
+        return billRepository.findByGuestId(guestId).stream()
+                .map(BillingMapper::toResponse).toList();
     }
 
     @Transactional(readOnly = true)

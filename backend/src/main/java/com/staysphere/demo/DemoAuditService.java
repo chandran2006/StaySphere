@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 /** No-op audit service for the demo profile. Logs to SLF4J only. */
@@ -29,7 +28,8 @@ public class DemoAuditService extends AuditService {
     }
 
     @Override
-    public Page<AuditLog> search(Specification<AuditLog> spec, Pageable pageable) {
+    public Page<AuditLog> search(String search, String action, java.time.LocalDate from,
+                                 java.time.LocalDate to, Pageable pageable) {
         return Page.empty(pageable);
     }
 }

@@ -12,7 +12,6 @@ import com.staysphere.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,34 +59,37 @@ public class CheckInOutService {
             throw new BusinessException("Guest identity must be verified before check-in");
         }
 
-        Room room = roomRepository.findByIdForUpdate(booking.getRoom().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
-        if (room.getStatus() == RoomStatus.OUT_OF_SERVICE || room.getStatus() == RoomStatus.MAINTENANCE) {
-            throw new ConflictException("Room " + room.getRoomNumber() + " is under maintenance");
-        }
-        if (room.getStatus() == RoomStatus.OCCUPIED) {
-            throw new ConflictException("Room " + room.getRoomNumber() + " is already occupied");
-        }
+        CheckIn checkIn = roomRepository.withLock("room:" + booking.getRoom().getId(), () -> {
+            Room room = roomRepository.findById(booking.getRoom().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
+            if (room.getStatus() == RoomStatus.OUT_OF_SERVICE || room.getStatus() == RoomStatus.MAINTENANCE) {
+                throw new ConflictException("Room " + room.getRoomNumber() + " is under maintenance");
+            }
+            if (room.getStatus() == RoomStatus.OCCUPIED) {
+                throw new ConflictException("Room " + room.getRoomNumber() + " is already occupied");
+            }
 
-        CheckIn checkIn = CheckIn.builder()
-                .booking(booking)
-                .actualCheckIn(LocalDateTime.now())
-                .status(CheckInStatus.CHECKED_IN)
-                .handledBy(currentUser.idOrNull() == null ? null : currentUser.entity())
-                .idVerified(true)
-                .notes(request.notes())
-                .build();
-        checkInRepository.save(checkIn);
+            CheckIn record = CheckIn.builder()
+                    .booking(booking)
+                    .actualCheckIn(LocalDateTime.now())
+                    .status(CheckInStatus.CHECKED_IN)
+                    .handledBy(currentUser.idOrNull() == null ? null : currentUser.entity())
+                    .idVerified(true)
+                    .notes(request.notes())
+                    .build();
+            checkInRepository.save(record);
 
-        booking.setStatus(BookingStatus.CHECKED_IN);
-        bookingRepository.save(booking);
+            booking.setStatus(BookingStatus.CHECKED_IN);
+            bookingRepository.save(booking);
 
-        room.setStatus(RoomStatus.OCCUPIED);
-        roomRepository.save(room);
+            room.setStatus(RoomStatus.OCCUPIED);
+            roomRepository.save(room);
+            return record;
+        });
 
         auditService.log("GUEST_CHECKED_IN", "BOOKING", booking.getId(),
                 "Guest " + booking.getGuest().getFullName() + " checked into room "
-                        + room.getRoomNumber());
+                        + booking.getRoom().getRoomNumber());
         return BillingMapper.toResponse(checkIn);
     }
 
@@ -124,10 +126,12 @@ public class CheckInOutService {
         booking.setStatus(BookingStatus.CHECKED_OUT);
         bookingRepository.save(booking);
 
-        Room room = roomRepository.findByIdForUpdate(booking.getRoom().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
-        room.setStatus(RoomStatus.CLEANING);
-        roomRepository.save(room);
+        Room room = roomRepository.withLock("room:" + booking.getRoom().getId(), () -> {
+            Room current = roomRepository.findById(booking.getRoom().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
+            current.setStatus(RoomStatus.CLEANING);
+            return roomRepository.save(current);
+        });
 
         HousekeepingTask task = housekeepingService.createAutoCleaningTask(room);
 
@@ -147,10 +151,10 @@ public class CheckInOutService {
 
     @Transactional(readOnly = true)
     public Page<BillingDtos.CheckInResponse> listCheckIns(CheckInStatus status, Pageable pageable) {
-        Specification<CheckIn> spec = (root, cq, cb) -> status == null
-                ? cb.conjunction()
-                : cb.equal(root.get("status"), status);
-        return checkInRepository.findAll(spec, pageable).map(BillingMapper::toResponse);
+        Page<CheckIn> page = status == null
+                ? checkInRepository.findAll(pageable)
+                : checkInRepository.findByStatus(status, pageable);
+        return page.map(BillingMapper::toResponse);
     }
 
     @Transactional(readOnly = true)

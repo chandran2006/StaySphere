@@ -1,45 +1,30 @@
 package com.staysphere.repository;
 
 import com.staysphere.entity.Payment;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-public interface PaymentRepository extends JpaRepository<Payment, Long> {
+public interface PaymentRepository extends MongoRepository<Payment, Long>,
+        DocumentAnalyticsOperations {
 
+    @Query(value = "{ 'bill.$id': ?0 }", sort = "{ 'paidAt': -1 }")
     List<Payment> findByBillIdOrderByPaidAtDesc(Long billId);
 
-    boolean existsByBillIdAndReferenceNo(Long billId, String referenceNo);
+    @Query(value = "{ 'bill.$id': ?0, 'referenceNo': ?1 }", count = true)
+    long countByBillIdAndReferenceNo(Long billId, String referenceNo);
 
+    default boolean existsByBillIdAndReferenceNo(Long billId, String referenceNo) {
+        return countByBillIdAndReferenceNo(billId, referenceNo) > 0;
+    }
+
+    @Query(value = "{ 'bill.$id': ?0, 'referenceNo': ?1 }", sort = "{ 'paidAt': -1 }")
     Optional<Payment> findFirstByBillIdAndReferenceNo(Long billId, String referenceNo);
 
     List<Payment> findTop8ByOrderByPaidAtDesc();
 
     List<Payment> findByPaidAtBetweenOrderByPaidAtAsc(LocalDateTime from, LocalDateTime to);
-
-    @Query("""
-            select coalesce(sum(p.amount), 0) from Payment p
-            where p.paidAt >= :from and p.paidAt < :to
-            """)
-    BigDecimal sumBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
-
-    @Query("""
-            select year(p.paidAt), month(p.paidAt), coalesce(sum(p.amount), 0)
-            from Payment p
-            where p.paidAt >= :from
-            group by year(p.paidAt), month(p.paidAt)
-            """)
-    List<Object[]> monthlyRevenue(@Param("from") LocalDateTime from);
-
-    @Query("""
-            select p.method, coalesce(sum(p.amount), 0) from Payment p
-            where p.paidAt >= :from and p.paidAt < :to
-            group by p.method
-            """)
-    List<Object[]> revenueByMethod(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

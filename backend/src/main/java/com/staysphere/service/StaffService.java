@@ -8,17 +8,14 @@ import com.staysphere.exception.ResourceNotFoundException;
 import com.staysphere.mapper.StaffMapper;
 import com.staysphere.repository.StaffRepository;
 import com.staysphere.repository.UserRepository;
-import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -32,25 +29,8 @@ public class StaffService {
 
     @Transactional(readOnly = true)
     public Page<StaffDtos.StaffResponse> search(String query, String department, Boolean active, Pageable pageable) {
-        Specification<Staff> spec = (root, cq, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (query != null && !query.isBlank()) {
-                String term = "%" + query.trim().toLowerCase() + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("firstName")), term),
-                        cb.like(cb.lower(root.get("lastName")), term),
-                        cb.like(cb.lower(root.get("staffCode")), term),
-                        cb.like(cb.lower(root.get("designation")), term)));
-            }
-            if (department != null && !department.isBlank()) {
-                predicates.add(cb.equal(cb.lower(root.get("department")), department.toLowerCase()));
-            }
-            if (active != null) {
-                predicates.add(cb.equal(root.get("active"), active));
-            }
-            return cb.and(predicates.toArray(new Predicate[0]));
-        };
-        return staffRepository.findAll(spec, pageable).map(StaffMapper::toResponse);
+        return staffRepository.searchStaff(query, department, active, pageable)
+                .map(StaffMapper::toResponse);
     }
 
     @Transactional(readOnly = true)

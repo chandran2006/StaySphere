@@ -1,10 +1,11 @@
 package com.staysphere.repository;
 
 import com.staysphere.entity.RoomType;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.Optional;
 
-public interface RoomTypeRepository extends JpaRepository<RoomType, Long> {
+public interface RoomTypeRepository extends MongoRepository<RoomType, Long> {
+
     Optional<RoomType> findByTypeNameIgnoreCase(String typeName);
 }

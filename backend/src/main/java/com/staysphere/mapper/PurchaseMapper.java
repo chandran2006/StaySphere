@@ -12,9 +12,9 @@ public final class PurchaseMapper {
     public static PurchaseDtos.PurchaseLineResponse toResponse(PurchaseOrderLine l) {
         return new PurchaseDtos.PurchaseLineResponse(
                 l.getId(),
-                l.getAmenity().getId(),
-                l.getAmenity().getAmenityName(),
-                l.getAmenity().getUnit(),
+                l.getAmenityId(),
+                l.getAmenityName(),
+                l.getUnit(),
                 l.getQuantity(),
                 l.getUnitPrice(),
                 l.getLineTotal(),
